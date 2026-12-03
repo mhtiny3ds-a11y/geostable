@@ -9,6 +9,8 @@ export default defineConfig({
   plugins: [react()],
   build: {
     outDir: 'dist',
+    // Hỗ trợ Safari/iOS cũ (iOS 14+)
+    target: ['es2019', 'safari14'],
     chunkSizeWarningLimit: 2000,
     rollupOptions: {
       input: {
