@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GeoStable — Báo cáo quan trắc hố đào tự động</title>
+    <meta
+      name="description"
+      content="Nhập số liệu inclinometer, piezometer, mốc lún. GeoStable tự tính chuyển vị, so ngưỡng cảnh báo 3 mức và xuất báo cáo ngày/tuần ra Word, PDF."
+    />
+    <meta property="og:title" content="GeoStable — Báo cáo quan trắc hố đào tự động" />
+    <meta property="og:description" content="Báo cáo quan trắc ngày xong trong 15 phút: tính chuyển vị, so ngưỡng, xuất Word đúng mẫu." />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./src/landing/landing.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="./">
+          <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="7" fill="#0f2a3d" />
+            <path d="M9 7v18M9 25h15" stroke="#f2b53a" stroke-width="2.4" stroke-linecap="round" fill="none" />
+            <path d="M13 9c3 3 3 7 1 10s-1 4 1 5" stroke="#7fd1c7" stroke-width="2.2" stroke-linecap="round" fill="none" />
+          </svg>
+          GeoStable
+        </a>
+        <nav class="nav-links" aria-label="Điều hướng">
+          <a href="#cach-hoat-dong">Cách hoạt động</a>
+          <a href="#tinh-nang">Tính năng</a>
+          <a href="#cong-thuc">Công thức</a>
+          <a href="#hoi-dap">Hỏi đáp</a>
+        </nav>
+        <a class="btn btn-dark" href="./app/">Mở ứng dụng</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">Phần mềm báo cáo quan trắc hố đào</p>
+            <h1>Báo cáo quan trắc ngày xong trong <span class="hl">15 phút</span>, không phải 3 giờ.</h1>
+            <p class="sub">
+              Nhập số đọc inclinometer, piezometer và mốc lún. GeoStable tự tính chuyển vị, so ngưỡng cảnh báo 3 mức và xuất báo cáo Word theo đúng bố cục chủ đầu tư yêu cầu.
+            </p>
+            <div class="cta-row">
+              <a class="btn btn-accent btn-lg" href="./app/?demo=1">Dùng thử với dữ liệu mẫu</a>
+              <a class="btn btn-line btn-lg" href="./app/">Tạo dự án của bạn</a>
+            </div>
+            <p class="fineprint">Không cần đăng ký · Không cần cài đặt · Số liệu nằm trên máy của bạn</p>
+          </div>
+
+          <div class="hero-visual" aria-label="Minh họa giao diện GeoStable">
+            <div class="window">
+              <div class="window-bar"><span></span><span></span><span></span><b>IN-02 · Tường vây Bắc</b></div>
+              <div class="window-body">
+                <svg class="profile" viewBox="0 0 300 330" role="img" aria-label="Profile chuyển vị inclinometer với đường ngưỡng cho phép">
+                  <g font-family="JetBrains Mono, monospace" font-size="9" fill="#6b7a88">
+                    <text x="34" y="18">−20</text><text x="104" y="18">0</text><text x="162" y="18">20</text><text x="216" y="18">40 mm</text>
+                    <text x="2" y="38">0</text><text x="2" y="120">10</text><text x="2" y="202">20</text><text x="2" y="290">30 m</text>
+                  </g>
+                  <g stroke="#e5eaf0">
+                    <line x1="40" y1="28" x2="40" y2="300" /><line x1="108" y1="28" x2="108" y2="300" /><line x1="170" y1="28" x2="170" y2="300" /><line x1="232" y1="28" x2="232" y2="300" />
+                    <line x1="24" y1="34" x2="290" y2="34" /><line x1="24" y1="116" x2="290" y2="116" /><line x1="24" y1="198" x2="290" y2="198" /><line x1="24" y1="290" x2="290" y2="290" />
+                  </g>
+                  <line x1="232" y1="28" x2="232" y2="300" stroke="#d64545" stroke-dasharray="5 4" stroke-width="1.5" />
+                  <text x="236" y="46" font-size="9" fill="#d64545" font-family="Be Vietnam Pro, sans-serif">Cho phép</text>
+                  <g fill="none" stroke-width="1.6">
+                    <path d="M108 290 C110 230 114 200 121 170 C128 140 132 110 128 80 C125 60 122 44 120 34" stroke="#c7d7ee" />
+                    <path d="M108 290 C112 230 120 200 136 165 C150 132 156 104 150 78 C146 58 140 44 137 34" stroke="#8fb0de" />
+                    <path d="M108 290 C113 232 126 198 150 160 C170 128 178 100 172 76 C166 56 158 44 154 34" stroke="#4f7fc4" />
+                    <path d="M108 290 C114 234 132 196 168 156 C196 124 210 100 203 74 C197 54 186 42 180 34" stroke="#d64545" stroke-width="2.6" />
+                  </g>
+                  <circle cx="207" cy="94" r="4" fill="#d64545" />
+                  <text x="150" y="318" font-size="10" fill="#334155" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif">Chuyển vị tích lũy, trục A</text>
+                </svg>
+                <div class="side">
+                  <div class="stat">
+                    <span class="stat-label">Chuyển vị max</span>
+                    <span class="stat-num">35,9 <small>mm</small></span>
+                    <span class="stat-meta">tại 9,5 m · 1,87 mm/ngày</span>
+                  </div>
+                  <div class="pill p2">Cảnh báo · 90%</div>
+                  <ul class="mini-list">
+                    <li><i class="d d2"></i>SM-07 <span>26,8 mm</span></li>
+                    <li><i class="d d1"></i>IN-03 <span>29,9 mm</span></li>
+                    <li><i class="d d1"></i>PZ-02 <span>−1,50 m</span></li>
+                    <li><i class="d d0"></i>14 điểm khác <span>bình thường</span></li>
+                  </ul>
+                  <div class="doc-chip">
+                    <svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><path d="M2 1h8l4 4v12H2z" fill="#fff" stroke="#2563eb" stroke-width="1.4" /><path d="M5 9h6M5 12h6" stroke="#2563eb" stroke-width="1.4" /></svg>
+                    BC ngày 03/12 .docx
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pain">
+        <div class="wrap">
+          <h2>Một ngày quen thuộc của kỹ sư quan trắc</h2>
+          <div class="pain-grid">
+            <div class="pain-item">
+              <span class="pain-num">2–4 giờ</span>
+              <p>chép số đọc từ bộ đọc sang Excel, vẽ lại biểu đồ, rồi dán từng bảng sang Word cho kịp báo cáo trong ngày.</p>
+            </div>
+            <div class="pain-item">
+              <span class="pain-num">1 ô sai</span>
+              <p>là đủ làm lệch cả profile chuyển vị. Lỗi chép tay thường chỉ được phát hiện khi tư vấn giám sát hỏi lại.</p>
+            </div>
+            <div class="pain-item">
+              <span class="pain-num">Cảnh báo chậm</span>
+              <p>vì việc so ngưỡng chỉ diễn ra lúc làm báo cáo, sau khi đội thi công đã đào thêm một ca.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="how" id="cach-hoat-dong">
+        <div class="wrap">
+          <p class="eyebrow">Cách hoạt động</p>
+          <h2>Số liệu chỉ nhập một lần. Phần còn lại tự chạy.</h2>
+          <ol class="steps">
+            <li>
+              <span class="step-n">1</span>
+              <h3>Nhập số đọc</h3>
+              <p>Dán bảng từ Excel hoặc chọn file CSV xuất từ bộ đọc inclinometer. Piezometer và mốc lún nhập theo bảng, dán cả cột một lần.</p>
+            </li>
+            <li>
+              <span class="step-n">2</span>
+              <h3>Kiểm tra ngay khi nhập</h3>
+              <p>Phần mềm tính chuyển vị, mực nước, độ lún và tốc độ; kiểm tra checksum, độ sâu thiếu, giá trị nhảy bất thường; tô màu điểm vượt ngưỡng trước khi bạn bấm lưu.</p>
+            </li>
+            <li>
+              <span class="step-n">3</span>
+              <h3>Xuất báo cáo</h3>
+              <p>Bấm “Lập báo cáo”: bảng tổng hợp, điểm vượt ngưỡng, biểu đồ và nhận xét gợi ý được dựng sẵn. Chỉnh nhận xét, duyệt, phát hành ra Word hoặc PDF.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="features" id="tinh-nang">
+        <div class="wrap">
+          <p class="eyebrow">Tính năng</p>
+          <h2>Đủ cho một công trình tầng hầm, không thừa.</h2>
+          <div class="feat-grid">
+            <article class="feat">
+              <h3>Inclinometer</h3>
+              <p>Đọc hai chiều 0°/180°, hai trục A/B. Profile chuyển vị tích lũy theo độ sâu, chồng nhiều lần đo, đường ngưỡng cho phép.</p>
+            </article>
+            <article class="feat">
+              <h3>Piezometer</h3>
+              <p>Dây rung có hiệu chỉnh nhiệt độ (G, K, R0, T0) hoặc ống đo mực nước hở. Biểu đồ mực nước theo thời gian kèm mốc thi công.</p>
+            </article>
+            <article class="feat">
+              <h3>Mốc lún</h3>
+              <p>Độ lún tích lũy, tốc độ lún, biểu đồ lún theo khoảng cách tới mép hố đào cho nhà dân và công trình lân cận.</p>
+            </article>
+            <article class="feat">
+              <h3>Ngưỡng 3 mức</h3>
+              <p>Chú ý, Cảnh báo, Báo động theo giá trị tuyệt đối và tốc độ. Gán theo loại, theo nhóm hoặc riêng từng điểm đo.</p>
+            </article>
+            <article class="feat">
+              <h3>Báo cáo ngày và tuần</h3>
+              <p>Xuất Word (.docx) chỉnh tiếp được, in PDF. Báo cáo tuần có thêm giá trị lớn nhất, thay đổi và tốc độ trung bình trong tuần.</p>
+            </article>
+            <article class="feat">
+              <h3>Lưu vết đầy đủ</h3>
+              <p>Không ghi đè: sửa số liệu tạo phiên bản mới, báo cáo đã phát hành được khóa, mọi thao tác có nhật ký người làm và thời điểm.</p>
+            </article>
+          </div>
+          <div class="levels" aria-label="Các mức cảnh báo">
+            <span class="lv l0">Bình thường</span>
+            <span class="lv l1">Chú ý ≥ 70%</span>
+            <span class="lv l2">Cảnh báo ≥ 85%</span>
+            <span class="lv l3">Báo động ≥ 100%</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="formula" id="cong-thuc">
+        <div class="wrap formula-grid">
+          <div>
+            <p class="eyebrow light">Công thức minh bạch</p>
+            <h2>Đối chiếu được với file Excel của chính bạn.</h2>
+            <p>Không có hộp đen. Mọi kết quả đi từ các công thức quen thuộc trong nghề, có bộ kiểm thử tự động, và báo cáo đã phát hành giữ nguyên số liệu tại thời điểm ký.</p>
+          </div>
+          <dl class="formulas">
+            <div>
+              <dt>Inclinometer — độ lệch một đoạn</dt>
+              <dd>δ = (A0 − A180) / (2k) × L</dd>
+            </div>
+            <div>
+              <dt>Chuyển vị tích lũy (đáy ống cố định)</dt>
+              <dd>D(z) = Σ<sub>zᵢ ≥ z</sub> (δᵢ − δᵢ<sup>baseline</sup>)</dd>
+            </div>
+            <div>
+              <dt>Piezometer dây rung</dt>
+              <dd>P = G(R0 − R1) + K(T1 − T0) · MN = cao độ đầu đo + P / 9,81</dd>
+            </div>
+            <div>
+              <dt>Mốc lún</dt>
+              <dd>S = (H<sub>0</sub> − H<sub>t</sub>) × 1000 mm</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="who">
+        <div class="wrap">
+          <h2>Dành cho ai</h2>
+          <div class="who-grid">
+            <div>
+              <h3>Nhà thầu quan trắc</h3>
+              <p>Giảm giờ làm báo cáo mỗi ngày, ít lỗi chép số, gửi báo cáo sớm hơn.</p>
+            </div>
+            <div>
+              <h3>Tư vấn giám sát</h3>
+              <p>Nhận email cảnh báo kèm số liệu, đọc báo cáo cùng một bố cục ở mọi kỳ.</p>
+            </div>
+            <div>
+              <h3>Nhà thầu thi công tầng hầm</h3>
+              <p>Thấy xu hướng chuyển vị theo từng đợt đào để điều chỉnh biện pháp chống đỡ kịp thời.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="faq" id="hoi-dap">
+        <div class="wrap faq-wrap">
+          <h2>Hỏi đáp</h2>
+          <details>
+            <summary>Số liệu của tôi được lưu ở đâu?</summary>
+            <p>Trong trình duyệt trên máy bạn (IndexedDB). Phiên bản này không gửi số liệu lên máy chủ nào. Hãy tải bản sao lưu .json định kỳ ở mục “Dự án &amp; sao lưu” và cất vào ổ chung của công ty; bản sao lưu nhập lại được trên máy khác.</p>
+          </details>
+          <details>
+            <summary>Phần mềm đọc được file của bộ đọc inclinometer nào?</summary>
+            <p>Mọi file CSV/TXT có các cột độ sâu, A0 (A+), A180 (A−), B0 (B+), B180 (B−); phần mềm tự bỏ qua các dòng tiêu đề của máy đọc. Với file Excel, chỉ cần chọn vùng số liệu và dán vào ô nhập.</p>
+          </details>
+          <details>
+            <summary>Báo cáo có theo mẫu của chủ đầu tư không?</summary>
+            <p>Báo cáo Word gồm các mục thường gặp: thông tin chung, tổng hợp tình trạng, bảng kết quả theo loại thiết bị, biểu đồ, nhận xét và chữ ký. File .docx mở được bằng Word để chỉnh bố cục theo mẫu riêng. Tải mẫu Word riêng của từng chủ đầu tư nằm trong lộ trình tiếp theo.</p>
+          </details>
+          <details>
+            <summary>Ngưỡng cảnh báo lấy từ đâu?</summary>
+            <p>Từ hồ sơ thiết kế biện pháp thi công hoặc quy định của chủ đầu tư. Giá trị mặc định trong phần mềm chỉ là ví dụ để bắt đầu, bạn cần nhập lại trước khi dùng thật.</p>
+          </details>
+          <details>
+            <summary>Phần mềm có thay thế đánh giá của kỹ sư không?</summary>
+            <p>Không. GeoStable làm phần tính toán và trình bày lặp lại. Nhận xét tự động chỉ là gợi ý; kỹ sư chủ trì vẫn là người đánh giá, chỉnh sửa và ký báo cáo.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="final">
+        <div class="wrap final-inner">
+          <h2>Thử với 30 ngày số liệu mẫu của một hố đào 3 tầng hầm.</h2>
+          <p>18 điểm đo, đã có điểm ở mức Chú ý và Cảnh báo. Lập thử một báo cáo ngày trong vài phút.</p>
+          <a class="btn btn-accent btn-lg" href="./app/?demo=1">Mở dữ liệu mẫu</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot-inner">
+        <span>© 2026 GeoStable</span>
+        <span>Báo cáo quan trắc hố đào cho kỹ sư Việt Nam</span>
+        <a href="https://github.com/mhtiny3ds-a11y/geostable">Mã nguồn</a>
+      </div>
+    </footer>
+  </body>
+</html>
