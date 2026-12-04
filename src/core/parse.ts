@@ -4,7 +4,7 @@ import { norm, parseNum, uid } from './util';
 
 /** Tách bảng; tự nhận dấu phân cách tab / chấm phẩy / phẩy, có hỗ trợ ngoặc kép */
 export function parseTable(text: string): string[][] {
-  const clean = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  const clean = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const sample = clean.split('\n').slice(0, 20).join('\n');
   const count = (c: string) => sample.split(c).length - 1;
   const delim = count('\t') > 0 ? '\t' : count(';') >= count(',') && count(';') > 0 ? ';' : ',';
@@ -36,15 +36,15 @@ export function parseTable(text: string): string[][] {
   return rows.filter((r) => r.some((c) => c !== ''));
 }
 
-function findCol(header: string[], aliases: string[]): number {
+function findCol(header: string[], aliases: string[], exclude: number[] = []): number {
   // Bỏ phần đơn vị trong ngoặc: "X (m)" -> "x"
   const h = header.map((s) => norm(s.replace(/\(.*?\)|\[.*?\]/g, '')));
   for (const a of aliases) {
-    const i = h.indexOf(a);
+    const i = h.findIndex((x, j) => x === a && !exclude.includes(j));
     if (i >= 0) return i;
   }
   for (const a of aliases) {
-    const i = h.findIndex((x) => x.startsWith(a) && a.length >= 3);
+    const i = h.findIndex((x, j) => a.length >= 3 && x.startsWith(a) && !exclude.includes(j));
     if (i >= 0) return i;
   }
   return -1;
@@ -195,20 +195,22 @@ export function parseInstruments(text: string, existingCodes: string[] = []): Pa
   const warnings: string[] = [];
   if (table.length < 2) return { items: [], warnings: ['Cần dòng tiêu đề và ít nhất một điểm đo.'] };
   const h = table[0];
-  const col = (a: string[]) => findCol(h, a);
+  const col = (a: string[], exclude?: number[]) => findCol(h, a, exclude);
+  // Xác định cột "Cao độ đầu đo" trước để "Cao độ…" chung chung không nhận nhầm sang cột này
+  const tip = col(['caododaudo', 'tip', 'tipelevation']);
   const c = {
     code: col(['ma', 'madiem', 'code']),
     type: col(['loai', 'type', 'thietbi']),
     group: col(['nhom', 'group']),
     x: col(['x']),
     y: col(['y']),
-    top: col(['caodomieng', 'caodo', 'elevation', 'top']),
+    top: col(['caodomieng', 'caodo', 'elevation', 'top'], [tip]),
     install: col(['ngaylap', 'ngaylapdat', 'install']),
     depth: col(['chieusau', 'depth', 'chieusauong']),
     interval: col(['buocdoc', 'interval', 'buoc']),
     k: col(['hangso', 'hangsok', 'k-probe', 'probeconstant', 'hangsodaudo']),
     pzMode: col(['kieupz', 'kieu', 'mode']),
-    tip: col(['caododaudo', 'tip', 'tipelevation']),
+    tip,
     G: col(['g']),
     K: col(['k']),
     R0: col(['r0']),
@@ -218,7 +220,7 @@ export function parseInstruments(text: string, existingCodes: string[] = []): Pa
   if (c.code < 0 || c.type < 0) return { items: [], warnings: ['Thiếu cột "Mã" hoặc "Loại".'] };
   const codes = new Set(existingCodes.map(norm));
   const items: Instrument[] = [];
-  const get = (r: string[], i: number) => (i >= 0 ? r[i] ?? '' : '');
+  const get = (r: string[], i: number) => (i >= 0 ? (r[i] ?? '') : '');
   const num = (r: string[], i: number) => (i >= 0 ? parseNum(r[i]) : undefined);
   for (let i = 1; i < table.length; i++) {
     const r = table[i];
@@ -247,7 +249,7 @@ export function parseInstruments(text: string, existingCodes: string[] = []): Pa
       status: 'active',
     };
     if (type === 'INC')
-      inst.inc = { depth: num(r, c.depth) ?? 30, interval: num(r, c.interval) ?? 0.5, probeConstant: num(r, c.k) ?? 20000 };
+      inst.inc = { depth: num(r, c.depth) ?? 30, interval: num(r, c.interval) ?? 0.5, probeConstant: num(r, c.k) ?? 25000 };
     if (type === 'PZ') {
       const standpipe = norm(get(r, c.pzMode)).startsWith('ho') || norm(get(r, c.pzMode)).startsWith('standpipe');
       inst.pz = {

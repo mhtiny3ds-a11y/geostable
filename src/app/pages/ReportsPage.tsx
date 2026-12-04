@@ -1,17 +1,27 @@
-import { useEffect, useMemo, useState } from 'react';
-import { reportCharts } from '../../core/charts';
-import { buildReportData, nextReportNumber, reportSummaries, reportTitle, type ChartImage, type ReportData } from '../../core/report';
-
 // Thư viện tạo Word chỉ tải khi cần
-const buildDocx: typeof import('../../core/docx').buildDocx = async (...args) => (await import('../../core/docx')).buildDocx(...args);
-import type { Project, ReportKind, ReportRecord } from '../../core/types';
-import { LEVEL_LABEL, QUANTITY_OF, QUANTITY_UNIT, REPORT_STATUS_LABEL, TYPE_LABEL } from '../../core/types';
-import { addDays, fmtDate, fmtDateTime, nowLocal, safeFileName, todayLocal, uid } from '../../core/util';
-import type { PageProps } from '../App';
-import { deleteReportFile, loadReportFile, saveReportFile } from '../store';
-import { get, set } from 'idb-keyval';
-import { PageHead } from './Dashboard';
-import { downloadBlob, Empty, Field, LevelBadge, renderChartPng } from './ui';
+import { useEffect, useMemo, useState } from 'react';
+import { PageHead } from '@/app/components/PageHead';
+import { Empty, Field, LevelBadge } from '@/app/components/ui';
+import { renderChartPng } from '@/app/lib/chartImage';
+import { downloadBlob } from '@/app/lib/files';
+import type { PageProps } from '@/app/routes';
+import { deleteReportFiles, loadReportCharts, loadReportFile, saveReportCharts, saveReportFile } from '@/app/store';
+import { reportCharts } from '@/core/charts';
+import { buildReportData, type ChartImage, nextReportNumber, type ReportData, reportSummaries, reportTitle } from '@/core/report';
+import {
+  LEVEL_LABEL,
+  type Project,
+  QUANTITY_OF,
+  QUANTITY_UNIT,
+  REPORT_STATUS_LABEL,
+  type ReportKind,
+  type ReportRecord,
+  TYPE_LABEL,
+} from '@/core/types';
+import { addDays, fmtDate, fmtDateTime, nowLocal, safeFileName, todayLocal, uid } from '@/core/util';
+
+// Thư viện tạo file Word nặng nên chỉ tải khi cần
+const buildDocx: typeof import('@/core/docx').buildDocx = async (...args) => (await import('@/core/docx')).buildDocx(...args);
 
 interface RenderedChart extends ChartImage {
   dataUrl: string;
@@ -34,7 +44,12 @@ function fileName(project: Project, r: ReportRecord) {
 export function ReportsPage(props: PageProps) {
   const { project, updateProject, userName } = props;
   const [openId, setOpenId] = useState<string | null>(null);
-  const lastDate = project.readings.filter((r) => !r.deleted).map((r) => r.time.slice(0, 10)).sort().at(-1) ?? todayLocal();
+  const lastDate =
+    project.readings
+      .filter((r) => !r.deleted)
+      .map((r) => r.time.slice(0, 10))
+      .sort()
+      .at(-1) ?? todayLocal();
   const [kind, setKind] = useState<ReportKind>('daily');
   const [date, setDate] = useState(lastDate);
 
@@ -43,8 +58,20 @@ export function ReportsPage(props: PageProps) {
 
   const create = () => {
     const data = buildReportData(project, kind, date);
-    const rec: ReportRecord = { id: uid(), number: '', kind, date, status: 'draft', createdAt: nowLocal(), createdBy: userName || undefined, comments: data.autoComments };
-    updateProject((p) => p.reports.push(rec), { action: 'Lập báo cáo nháp', detail: `${kind === 'daily' ? 'Ngày' : 'Tuần'} ${fmtDate(date)}` });
+    const rec: ReportRecord = {
+      id: uid(),
+      number: '',
+      kind,
+      date,
+      status: 'draft',
+      createdAt: nowLocal(),
+      createdBy: userName || undefined,
+      comments: data.autoComments,
+    };
+    updateProject((p) => p.reports.push(rec), {
+      action: 'Lập báo cáo nháp',
+      detail: `${kind === 'daily' ? 'Ngày' : 'Tuần'} ${fmtDate(date)}`,
+    });
     setOpenId(rec.id);
   };
 
@@ -74,7 +101,8 @@ export function ReportsPage(props: PageProps) {
           </button>
         </div>
         <p className="muted small-text">
-          {kind === 'weekly' ? `Kỳ báo cáo: ${fmtDate(addDays(date, -6))} – ${fmtDate(date)}. ` : ''}Số liệu tính đến hết ngày báo cáo. Báo cáo gồm bảng tổng hợp, điểm vượt ngưỡng, biểu đồ và nhận xét tự động để kỹ sư chỉnh sửa.
+          {kind === 'weekly' ? `Kỳ báo cáo: ${fmtDate(addDays(date, -6))} – ${fmtDate(date)}. ` : ''}Số liệu tính đến hết ngày báo cáo. Báo
+          cáo gồm bảng tổng hợp, điểm vượt ngưỡng, biểu đồ và nhận xét tự động để kỹ sư chỉnh sửa.
         </p>
       </section>
       <section className="card">
@@ -122,10 +150,12 @@ export function ReportsPage(props: PageProps) {
   );
 }
 
-
 function ReportEditor({ project, updateProject, userName, record, onBack }: PageProps & { record: ReportRecord; onBack: () => void }) {
   const published = record.status === 'published';
-  const liveData = useMemo(() => (published ? null : buildReportData(project, record.kind, record.date)), [published, project, record.kind, record.date]);
+  const liveData = useMemo(
+    () => (published ? null : buildReportData(project, record.kind, record.date)),
+    [published, project, record.kind, record.date],
+  );
   const data = (published ? (record.snapshot as ReportData) : liveData)!;
   const [charts, setCharts] = useState<RenderedChart[] | null>(null);
   const [comments, setComments] = useState(record.comments);
@@ -136,8 +166,8 @@ function ReportEditor({ project, updateProject, userName, record, onBack }: Page
     let alive = true;
     (async () => {
       if (published) {
-        const saved = (await get(`reportcharts:${record.id}`)) as { title: string; dataUrl: string; width: number; height: number }[] | undefined;
-        if (alive) setCharts((saved ?? []).map((c) => ({ ...c, png: new Uint8Array() })));
+        const saved = await loadReportCharts(record.id);
+        if (alive) setCharts(saved.map((c) => ({ ...c, png: new Uint8Array() })));
       } else {
         // Nhường luồng giao diện trước khi vẽ biểu đồ
         await new Promise((r) => setTimeout(r, 30));
@@ -179,7 +209,9 @@ function ReportEditor({ project, updateProject, userName, record, onBack }: Page
     saveComments();
     updateProject(
       (p) => {
-        p.reports = p.reports.map((r) => (r.id === record.id ? { ...r, comments, status: 'approved', approvedBy: userName || r.approvedBy || undefined } : r));
+        p.reports = p.reports.map((r) =>
+          r.id === record.id ? { ...r, comments, status: 'approved', approvedBy: userName || r.approvedBy || undefined } : r,
+        );
       },
       { action: 'Duyệt báo cáo', detail: fmtDate(record.date) },
     );
@@ -195,7 +227,10 @@ function ReportEditor({ project, updateProject, userName, record, onBack }: Page
       const rec: ReportRecord = { ...record, comments, number, status: 'published', publishedAt: nowLocal(), snapshot: data };
       const blob = await buildDocx(project, rec, data, rendered);
       await saveReportFile(record.id, blob);
-      await set(`reportcharts:${record.id}`, rendered.map(({ title, dataUrl, width, height }) => ({ title, dataUrl, width, height })));
+      await saveReportCharts(
+        record.id,
+        rendered.map(({ title, dataUrl, width, height }) => ({ title, dataUrl, width, height })),
+      );
       updateProject(
         (p) => {
           p.reports = p.reports.map((r) => (r.id === record.id ? rec : r));
@@ -212,7 +247,7 @@ function ReportEditor({ project, updateProject, userName, record, onBack }: Page
 
   const remove = async () => {
     if (!confirm('Xóa báo cáo nháp này?')) return;
-    await deleteReportFile(record.id);
+    await deleteReportFiles(record.id);
     updateProject(
       (p) => {
         p.reports = p.reports.filter((r) => r.id !== record.id);
@@ -277,7 +312,17 @@ function ReportEditor({ project, updateProject, userName, record, onBack }: Page
   );
 }
 
-function ReportPaper({ project, record, data, charts }: { project: Project; record: ReportRecord; data: ReportData; charts: RenderedChart[] | null }) {
+function ReportPaper({
+  project,
+  record,
+  data,
+  charts,
+}: {
+  project: Project;
+  record: ReportRecord;
+  data: ReportData;
+  charts: RenderedChart[] | null;
+}) {
   const exceeded = data.rows.filter((r) => r.level > 0).sort((a, b) => b.level - a.level);
   return (
     <article className="paper">
@@ -313,7 +358,8 @@ function ReportPaper({ project, record, data, charts }: { project: Project; reco
 
       <h3>2. Tổng hợp tình trạng</h3>
       <p>
-        Tổng số điểm có số liệu: {data.rows.length}. Bình thường: {data.counts[0]} · Chú ý: {data.counts[1]} · Cảnh báo: {data.counts[2]} · Báo động: {data.counts[3]}.
+        Tổng số điểm có số liệu: {data.rows.length}. Bình thường: {data.counts[0]} · Chú ý: {data.counts[1]} · Cảnh báo: {data.counts[2]} ·
+        Báo động: {data.counts[3]}.
       </p>
       {exceeded.length ? (
         <table className="paper-table">

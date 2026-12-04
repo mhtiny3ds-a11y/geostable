@@ -1,23 +1,31 @@
 import { useMemo, useState } from 'react';
-import { describe } from '../../core/comments';
-import { summarizeAll, type InstrumentSummary } from '../../core/calc';
-import { LEVEL_COLOR } from '../../core/charts';
-import type { Level } from '../../core/types';
-import { LEVEL_LABEL, QUANTITY_OF, QUANTITY_UNIT, TYPE_SHORT } from '../../core/types';
-import { fmtDate, fmtDateTime, fmtNum, nowLocal, uid } from '../../core/util';
-import type { PageProps } from '../App';
-import { Empty, Field, LevelBadge, Modal } from './ui';
+import { PageHead } from '@/app/components/PageHead';
+import { SitePlan } from '@/app/components/SitePlan';
+import { Empty, Field, LevelBadge, Modal } from '@/app/components/ui';
+import type { PageProps } from '@/app/routes';
+import { type InstrumentSummary, summarizeAll } from '@/core/calc';
+import { LEVEL_COLOR } from '@/core/charts';
+import { describe } from '@/core/comments';
+import { type Level, LEVEL_LABEL, QUANTITY_OF, QUANTITY_UNIT, TYPE_SHORT } from '@/core/types';
+import { fmtDate, fmtDateTime, fmtNum, nowLocal, uid } from '@/core/util';
 
-export function Dashboard({ project, updateProject, go, userName }: PageProps) {
+export function DashboardPage({ project, updateProject, go, userName }: PageProps) {
   const sums = useMemo(() => summarizeAll(project), [project]);
   const [ackFor, setAckFor] = useState<InstrumentSummary | null>(null);
   const [filter, setFilter] = useState<'all' | 'INC' | 'PZ' | 'SM'>('all');
 
   const counts = [0, 0, 0, 0];
   let noData = 0;
-  for (const s of sums) s.latest ? counts[s.assessment.level]++ : noData++;
+  for (const s of sums) {
+    if (s.latest) counts[s.assessment.level]++;
+    else noData++;
+  }
   const exceeded = sums.filter((s) => s.latest && s.assessment.level > 0).sort((a, b) => b.assessment.level - a.assessment.level);
-  const lastTime = sums.map((s) => s.latest?.time).filter(Boolean).sort().at(-1);
+  const lastTime = sums
+    .map((s) => s.latest?.time)
+    .filter(Boolean)
+    .sort()
+    .at(-1);
   const today = nowLocal().slice(0, 10);
   const stage = [...project.stages].filter((s) => s.date <= today).sort((a, b) => b.date.localeCompare(a.date))[0];
   const isAcked = (s: InstrumentSummary) => project.acks.some((a) => a.readingId === s.latest?.readingId && a.level >= s.assessment.level);
@@ -50,13 +58,22 @@ export function Dashboard({ project, updateProject, go, userName }: PageProps) {
       '',
       `Người gửi: ${userName || ''}`,
     ];
-    location.href = `mailto:${encodeURIComponent(project.alertEmails)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`;
+    const to = project.alertEmails
+      .split(/[,;\s]+/)
+      .filter((e) => e.includes('@'))
+      .map(encodeURIComponent)
+      .join(',');
+    location.href = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`;
   };
 
   return (
     <div className="page">
       <PageHead title="Tổng quan">
-        <button className="btn" onClick={mail} title={project.alertEmails ? `Gửi tới: ${project.alertEmails}` : 'Chưa khai báo email nhận cảnh báo'}>
+        <button
+          className="btn"
+          onClick={mail}
+          title={project.alertEmails ? `Gửi tới: ${project.alertEmails}` : 'Chưa khai báo email nhận cảnh báo'}
+        >
           Soạn email cảnh báo
         </button>
         <button className="btn primary" onClick={() => go('entry')}>
@@ -176,7 +193,9 @@ export function Dashboard({ project, updateProject, go, userName }: PageProps) {
                     </td>
                     <td className="num">{fmtNum(s.delta, d, true)}</td>
                     <td className="num">{fmtNum(s.rate, d + 1)}</td>
-                    <td className="num">{s.threshold ? `${fmtNum(s.threshold.allowed, d)} ${unit}` : <span className="muted">chưa có</span>}</td>
+                    <td className="num">
+                      {s.threshold ? `${fmtNum(s.threshold.allowed, d)} ${unit}` : <span className="muted">chưa có</span>}
+                    </td>
                     <td>{s.latest ? <LevelBadge level={s.assessment.level} small /> : <span className="muted">—</span>}</td>
                   </tr>
                 );
@@ -193,7 +212,15 @@ export function Dashboard({ project, updateProject, go, userName }: PageProps) {
           onSave={(note) => {
             updateProject(
               (p) => {
-                p.acks.push({ id: uid(), instrumentId: ackFor.inst.id, readingId: ackFor.latest!.readingId, level: ackFor.assessment.level, ackAt: nowLocal(), by: userName || undefined, note });
+                p.acks.push({
+                  id: uid(),
+                  instrumentId: ackFor.inst.id,
+                  readingId: ackFor.latest!.readingId,
+                  level: ackFor.assessment.level,
+                  ackAt: nowLocal(),
+                  by: userName || undefined,
+                  note,
+                });
               },
               { action: 'Xác nhận cảnh báo', detail: `${ackFor.inst.code} — ${LEVEL_LABEL[ackFor.assessment.level]}: ${note}` },
             );
@@ -211,7 +238,12 @@ function AckModal({ s, onClose, onSave }: { s: InstrumentSummary; onClose: () =>
     <Modal title={`Xác nhận cảnh báo ${s.inst.code}`} onClose={onClose}>
       <p>{describe(s)}</p>
       <Field label="Ghi chú xử lý">
-        <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="VD: Đã báo TVGS, tăng tần suất đo lên 2 lần/ngày" />
+        <textarea
+          rows={3}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="VD: Đã báo TVGS, tăng tần suất đo lên 2 lần/ngày"
+        />
       </Field>
       <div className="actions">
         <button className="btn" onClick={onClose}>
@@ -222,41 +254,5 @@ function AckModal({ s, onClose, onSave }: { s: InstrumentSummary; onClose: () =>
         </button>
       </div>
     </Modal>
-  );
-}
-
-export function SitePlan({ image, sums, onPick, selectedId }: { image: string; sums: InstrumentSummary[]; onPick?: (x: number, y: number) => void; selectedId?: string }) {
-  return (
-    <div
-      className={`plan${onPick ? ' picking' : ''}`}
-      onClick={(e) => {
-        if (!onPick) return;
-        const r = e.currentTarget.getBoundingClientRect();
-        onPick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
-      }}
-    >
-      <img src={image} alt="Mặt bằng bố trí điểm đo" draggable={false} />
-      {sums
-        .filter((s) => s.inst.planPos)
-        .map((s) => (
-          <span
-            key={s.inst.id}
-            className={`pin pin-${s.inst.type}${s.inst.id === selectedId ? ' selected' : ''}`}
-            style={{ left: `${s.inst.planPos!.x * 100}%`, top: `${s.inst.planPos!.y * 100}%`, background: s.latest ? LEVEL_COLOR[s.assessment.level] : '#94a3b8' }}
-            title={`${s.inst.code}${s.latest ? ' — ' + LEVEL_LABEL[s.assessment.level] : ''}`}
-          >
-            <span className="pin-label">{s.inst.code}</span>
-          </span>
-        ))}
-    </div>
-  );
-}
-
-export function PageHead({ title, children }: { title: string; children?: React.ReactNode }) {
-  return (
-    <div className="page-head">
-      <h1>{title}</h1>
-      <div className="page-actions">{children}</div>
-    </div>
   );
 }

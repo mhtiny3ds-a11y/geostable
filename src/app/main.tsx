@@ -1,4 +1,8 @@
 // Polyfill cho Safari < 15.4
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { App } from '@/app/App';
+
 if (!Array.prototype.at) {
   Object.defineProperty(Array.prototype, 'at', {
     configurable: true,
@@ -9,10 +13,6 @@ if (!Array.prototype.at) {
     },
   });
 }
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { App } from './App';
-import './app.css';
 
 const rootEl = document.getElementById('root')!;
 rootEl.innerHTML = '';

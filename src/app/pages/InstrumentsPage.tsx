@@ -1,21 +1,25 @@
-import { useMemo, useState } from 'react';
-import { summarizeAll } from '../../core/calc';
-import { parseInstruments } from '../../core/parse';
-import type { Instrument, InstrumentStatus, InstrumentType } from '../../core/types';
-import { STATUS_LABEL, TYPE_LABEL, TYPE_SHORT } from '../../core/types';
-import { fmtDate, fmtNum, parseNum, uid } from '../../core/util';
-import type { PageProps } from '../App';
-import { PageHead, SitePlan } from './Dashboard';
-import { Field, Modal, readFileText } from './ui';
+import { type ChangeEvent, useMemo, useState } from 'react';
+import { PageHead } from '@/app/components/PageHead';
+import { SitePlan } from '@/app/components/SitePlan';
+import { Field, Modal } from '@/app/components/ui';
+import { readFileText } from '@/app/lib/files';
+import type { PageProps } from '@/app/routes';
+import { summarizeAll } from '@/core/calc';
+import { parseInstruments } from '@/core/parse';
+import { type Instrument, type InstrumentStatus, type InstrumentType, STATUS_LABEL, TYPE_LABEL, TYPE_SHORT } from '@/core/types';
+import { fmtDate, fmtNum, parseNum, uid } from '@/core/util';
 
-const TEMPLATE = 'Mã,Loại,Nhóm,X (m),Y (m),Cao độ miệng (m),Ngày lắp,Chiều sâu (m),Bước đọc (m),Hằng số k,Kiểu PZ,Cao độ đầu đo (m),G,K,R0,T0,Khoảng cách mép hố (m)\nIN-01,INC,Tường vây Bắc,,,0.30,01/11/2026,30,0.5,20000,,,,,,,\nPZ-01,PZ,,,,0.40,01/11/2026,,,,dây rung,-20,0.125,0.1,9000,25,\nSM-01,SM,Nhà dân,,,,01/11/2026,,,,,,,,,,4';
+const TEMPLATE =
+  'Mã,Loại,Nhóm,X (m),Y (m),Cao độ miệng (m),Ngày lắp,Chiều sâu (m),Bước đọc (m),Hằng số k,Kiểu PZ,Cao độ đầu đo (m),G,K,R0,T0,Khoảng cách mép hố (m)\nIN-01,INC,Tường vây Bắc,,,0.30,01/11/2026,30,0.5,25000,,,,,,,\nPZ-01,PZ,,,,0.40,01/11/2026,,,,dây rung,-20,0.125,0.1,9000,25,\nSM-01,SM,Nhà dân,,,,01/11/2026,,,,,,,,,,4';
 
 export function InstrumentsPage({ project, updateProject }: PageProps) {
   const [edit, setEdit] = useState<Instrument | null>(null);
   const [importing, setImporting] = useState(false);
   const [placing, setPlacing] = useState<string | null>(null);
   const sums = useMemo(() => summarizeAll(project), [project]);
-  const list = [...project.instruments].sort((a, b) => a.type.localeCompare(b.type) || a.code.localeCompare(b.code, 'vi', { numeric: true }));
+  const list = [...project.instruments].sort(
+    (a, b) => a.type.localeCompare(b.type) || a.code.localeCompare(b.code, 'vi', { numeric: true }),
+  );
   const counts = (id: string) => project.readings.filter((r) => r.instrumentId === id && !r.deleted).length;
 
   const saveInst = (i: Instrument) => {
@@ -31,7 +35,14 @@ export function InstrumentsPage({ project, updateProject }: PageProps) {
 
   const remove = (i: Instrument) => {
     const n = counts(i.id);
-    if (!confirm(n ? `${i.code} có ${n} lần đo. Xóa điểm đo sẽ xóa cả số liệu. Nên chuyển trạng thái “Ngừng đo” thay vì xóa. Vẫn xóa?` : `Xóa ${i.code}?`)) return;
+    if (
+      !confirm(
+        n
+          ? `${i.code} có ${n} lần đo. Xóa điểm đo sẽ xóa cả số liệu. Nên chuyển trạng thái “Ngừng đo” thay vì xóa. Vẫn xóa?`
+          : `Xóa ${i.code}?`,
+      )
+    )
+      return;
     updateProject(
       (p) => {
         p.instruments = p.instruments.filter((x) => x.id !== i.id);
@@ -92,7 +103,10 @@ export function InstrumentsPage({ project, updateProject }: PageProps) {
                   <td>{STATUS_LABEL[i.status]}</td>
                   <td>
                     {project.planImage ? (
-                      <button className={`btn small ${placing === i.id ? 'primary' : 'ghost'}`} onClick={() => setPlacing(placing === i.id ? null : i.id)}>
+                      <button
+                        className={`btn small ${placing === i.id ? 'primary' : 'ghost'}`}
+                        onClick={() => setPlacing(placing === i.id ? null : i.id)}
+                      >
                         {placing === i.id ? 'Bấm lên ảnh…' : i.planPos ? 'Đặt lại' : 'Đặt vị trí'}
                       </button>
                     ) : (
@@ -124,7 +138,12 @@ export function InstrumentsPage({ project, updateProject }: PageProps) {
               <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && uploadPlan(e.target.files[0])} />
             </label>
             {project.planImage && (
-              <button className="btn ghost danger" onClick={() => confirm('Xóa ảnh mặt bằng?') && updateProject((p) => (p.planImage = undefined), { action: 'Xóa ảnh mặt bằng' })}>
+              <button
+                className="btn ghost danger"
+                onClick={() =>
+                  confirm('Xóa ảnh mặt bằng?') && updateProject((p) => (p.planImage = undefined), { action: 'Xóa ảnh mặt bằng' })
+                }
+              >
                 Xóa ảnh
               </button>
             )}
@@ -132,7 +151,11 @@ export function InstrumentsPage({ project, updateProject }: PageProps) {
         </div>
         {project.planImage ? (
           <>
-            <p className="muted small-text">{placing ? `Bấm lên ảnh để đặt vị trí ${project.instruments.find((i) => i.id === placing)?.code}.` : 'Chọn “Đặt vị trí” ở bảng trên rồi bấm lên ảnh.'}</p>
+            <p className="muted small-text">
+              {placing
+                ? `Bấm lên ảnh để đặt vị trí ${project.instruments.find((i) => i.id === placing)?.code}.`
+                : 'Chọn “Đặt vị trí” ở bảng trên rồi bấm lên ảnh.'}
+            </p>
             <SitePlan
               image={project.planImage}
               sums={sums}
@@ -154,7 +177,15 @@ export function InstrumentsPage({ project, updateProject }: PageProps) {
         )}
       </section>
 
-      {edit && <InstrumentForm inst={edit} codes={project.instruments.filter((x) => x.id !== edit.id).map((x) => x.code)} onClose={() => setEdit(null)} onSave={saveInst} />}
+      {edit && (
+        <InstrumentForm
+          inst={edit}
+          hasReadings={project.readings.some((r) => r.instrumentId === edit.id)}
+          codes={project.instruments.filter((x) => x.id !== edit.id).map((x) => x.code)}
+          onClose={() => setEdit(null)}
+          onSave={saveInst}
+        />
+      )}
       {importing && (
         <ImportModal
           existing={project.instruments.map((i) => i.code)}
@@ -172,7 +203,9 @@ export function InstrumentsPage({ project, updateProject }: PageProps) {
 function paramsText(i: Instrument): string {
   if (i.type === 'INC' && i.inc) return `Sâu ${fmtNum(i.inc.depth, 1)} m · bước ${fmtNum(i.inc.interval, 2)} m · k=${i.inc.probeConstant}`;
   if (i.type === 'PZ' && i.pz)
-    return i.pz.mode === 'vw' ? `Dây rung · đầu đo ${fmtNum(i.pz.tipElevation, 2)} m · G=${i.pz.G} · R0=${i.pz.R0}` : `Ống hở · miệng ${fmtNum(i.topElevation, 2)} m`;
+    return i.pz.mode === 'vw'
+      ? `Dây rung · đầu đo ${fmtNum(i.pz.tipElevation, 2)} m · G=${i.pz.G} · R0=${i.pz.R0}`
+      : `Ống hở · miệng ${fmtNum(i.topElevation, 2)} m`;
   if (i.type === 'SM') return i.sm?.distanceToEdge !== undefined ? `Cách mép hố ${fmtNum(i.sm.distanceToEdge, 1)} m` : '';
   return '';
 }
@@ -183,13 +216,25 @@ function blank(type: InstrumentType): Instrument {
     code: '',
     type,
     status: 'active',
-    inc: { depth: 30, interval: 0.5, probeConstant: 20000 },
+    inc: { depth: 30, interval: 0.5, probeConstant: 25000 },
     pz: { mode: 'vw', tipElevation: 0, G: 0, K: 0, R0: 0, T0: 25 },
     sm: {},
   };
 }
 
-function InstrumentForm({ inst, codes, onClose, onSave }: { inst: Instrument; codes: string[]; onClose: () => void; onSave: (i: Instrument) => void }) {
+function InstrumentForm({
+  inst,
+  codes,
+  hasReadings,
+  onClose,
+  onSave,
+}: {
+  inst: Instrument;
+  codes: string[];
+  hasReadings: boolean;
+  onClose: () => void;
+  onSave: (i: Instrument) => void;
+}) {
   const [f, setF] = useState<Instrument>({ ...blank(inst.type), ...inst });
   const [nums, setNums] = useState<Record<string, string>>(() => ({
     x: str(inst.x),
@@ -197,7 +242,7 @@ function InstrumentForm({ inst, codes, onClose, onSave }: { inst: Instrument; co
     top: str(inst.topElevation),
     depth: str(inst.inc?.depth ?? 30),
     interval: str(inst.inc?.interval ?? 0.5),
-    k: str(inst.inc?.probeConstant ?? 20000),
+    k: str(inst.inc?.probeConstant ?? 25000),
     tip: str(inst.pz?.tipElevation),
     G: str(inst.pz?.G),
     K: str(inst.pz?.K),
@@ -206,7 +251,7 @@ function InstrumentForm({ inst, codes, onClose, onSave }: { inst: Instrument; co
     dist: str(inst.sm?.distanceToEdge),
   }));
   const n = (k: string) => parseNum(nums[k]);
-  const setN = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setNums((s) => ({ ...s, [k]: e.target.value }));
+  const setN = (k: string) => (e: ChangeEvent<HTMLInputElement>) => setNums((s) => ({ ...s, [k]: e.target.value }));
   const dup = codes.some((c) => c.trim().toLowerCase() === f.code.trim().toLowerCase());
   const valid =
     f.code.trim() !== '' &&
@@ -229,7 +274,8 @@ function InstrumentForm({ inst, codes, onClose, onSave }: { inst: Instrument; co
       planPos: f.planPos,
     };
     if (f.type === 'INC') out.inc = { depth: n('depth')!, interval: n('interval')!, probeConstant: n('k')! };
-    if (f.type === 'PZ') out.pz = { mode: f.pz!.mode, tipElevation: n('tip') ?? 0, G: n('G') ?? 0, K: n('K') ?? 0, R0: n('R0') ?? 0, T0: n('T0') ?? 25 };
+    if (f.type === 'PZ')
+      out.pz = { mode: f.pz!.mode, tipElevation: n('tip') ?? 0, G: n('G') ?? 0, K: n('K') ?? 0, R0: n('R0') ?? 0, T0: n('T0') ?? 25 };
     if (f.type === 'SM') out.sm = { distanceToEdge: n('dist') };
     onSave(out);
   };
@@ -240,8 +286,8 @@ function InstrumentForm({ inst, codes, onClose, onSave }: { inst: Instrument; co
         <Field label="Mã điểm" hint={dup ? 'Mã đã tồn tại' : undefined}>
           <input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="VD: IN-01" autoFocus />
         </Field>
-        <Field label="Loại thiết bị">
-          <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as InstrumentType })}>
+        <Field label="Loại thiết bị" hint={hasReadings ? 'Điểm đã có số liệu nên không đổi được loại' : undefined}>
+          <select value={f.type} disabled={hasReadings} onChange={(e) => setF({ ...f, type: e.target.value as InstrumentType })}>
             {(['INC', 'PZ', 'SM'] as const).map((t) => (
               <option key={t} value={t}>
                 {TYPE_LABEL[t]}
@@ -284,7 +330,7 @@ function InstrumentForm({ inst, codes, onClose, onSave }: { inst: Instrument; co
             <Field label="Bước đọc L (m)">
               <input value={nums.interval} onChange={setN('interval')} inputMode="decimal" />
             </Field>
-            <Field label="Hằng số đầu đo k" hint="Số đọc = k·sinθ. Đầu đo phổ biến: 20000 (hệ mét), 25000 (hệ Anh)">
+            <Field label="Hằng số đầu đo k" hint="Số đọc = k·sinθ. Phổ biến: 25000 (đầu đo hệ mét, bước 0,5 m), 20000 (hệ Anh, bước 2 ft)">
               <input value={nums.k} onChange={setN('k')} inputMode="decimal" />
             </Field>
           </div>
@@ -355,12 +401,19 @@ function ImportModal({ existing, onClose, onSave }: { existing: string[]; onClos
   const parsed = text.trim() ? parseInstruments(text, existing) : null;
   return (
     <Modal title="Nhập danh sách điểm đo" onClose={onClose} wide>
-      <p className="muted small-text">Dán bảng từ Excel (có dòng tiêu đề) hoặc chọn file CSV. Cột bắt buộc: Mã, Loại (INC / PZ / SM). Các cột khác tùy chọn.</p>
+      <p className="muted small-text">
+        Dán bảng từ Excel (có dòng tiêu đề) hoặc chọn file CSV. Cột bắt buộc: Mã, Loại (INC / PZ / SM). Các cột khác tùy chọn.
+      </p>
       <textarea className="mono" rows={10} value={text} onChange={(e) => setText(e.target.value)} placeholder={TEMPLATE} />
       <div className="form-row">
         <label className="btn ghost file-btn">
           Chọn file…
-          <input type="file" accept=".csv,.txt,.tsv" hidden onChange={async (e) => e.target.files?.[0] && setText(await readFileText(e.target.files[0]))} />
+          <input
+            type="file"
+            accept=".csv,.txt,.tsv"
+            hidden
+            onChange={async (e) => e.target.files?.[0] && setText(await readFileText(e.target.files[0]))}
+          />
         </label>
         <button className="btn ghost" onClick={() => setText(TEMPLATE)}>
           Dùng mẫu

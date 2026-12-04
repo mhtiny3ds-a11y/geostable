@@ -19,14 +19,16 @@ import type { Project, ReportRecord } from './types';
 import { LEVEL_LABEL, QUANTITY_OF, QUANTITY_UNIT, TYPE_LABEL } from './types';
 import { fmtDate } from './util';
 
-
 const LEVEL_FILL = ['E3F4E9', 'FFF4CC', 'FDE3D0', 'F9D6D6'];
 const FONT = 'Times New Roman';
 
 const cellBorder = { style: BorderStyle.SINGLE, size: 4, color: '808080' };
 const borders = { top: cellBorder, bottom: cellBorder, left: cellBorder, right: cellBorder };
 
-function cell(text: string, o: { bold?: boolean; fill?: string; align?: (typeof AlignmentType)[keyof typeof AlignmentType]; width?: number } = {}) {
+function cell(
+  text: string,
+  o: { bold?: boolean; fill?: string; align?: (typeof AlignmentType)[keyof typeof AlignmentType]; width?: number } = {},
+) {
   return new TableCell({
     borders,
     width: o.width ? { size: o.width, type: WidthType.PERCENTAGE } : undefined,
@@ -47,13 +49,27 @@ function table(header: string[], rows: string[][], fills?: (string | undefined)[
     rows: [
       new TableRow({ tableHeader: true, children: header.map((h) => cell(h, { bold: true, fill: 'E7ECF3' })) }),
       ...rows.map(
-        (r, i) => new TableRow({ children: r.map((c, j) => cell(c, { fill: j === r.length - 1 ? fills?.[i] : undefined, align: j === 0 ? AlignmentType.LEFT : AlignmentType.CENTER })) }),
+        (r, i) =>
+          new TableRow({
+            children: r.map((c, j) =>
+              cell(c, { fill: j === r.length - 1 ? fills?.[i] : undefined, align: j === 0 ? AlignmentType.LEFT : AlignmentType.CENTER }),
+            ),
+          }),
       ),
     ],
   });
 }
 
-const p = (text: string, o: { bold?: boolean; size?: number; align?: (typeof AlignmentType)[keyof typeof AlignmentType]; italics?: boolean; spacingAfter?: number } = {}) =>
+const p = (
+  text: string,
+  o: {
+    bold?: boolean;
+    size?: number;
+    align?: (typeof AlignmentType)[keyof typeof AlignmentType];
+    italics?: boolean;
+    spacingAfter?: number;
+  } = {},
+) =>
   new Paragraph({
     alignment: o.align,
     spacing: { after: o.spacingAfter ?? 100 },
@@ -88,16 +104,22 @@ export async function buildDocx(project: Project, record: ReportRecord, data: Re
   children.push(
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
-      rows: info.map(([k, v]) => new TableRow({ children: [cell(k, { bold: true, align: AlignmentType.LEFT, width: 30, fill: 'F3F5F8' }), cell(v, { align: AlignmentType.LEFT, width: 70 })] })),
+      rows: info.map(
+        ([k, v]) =>
+          new TableRow({
+            children: [
+              cell(k, { bold: true, align: AlignmentType.LEFT, width: 30, fill: 'F3F5F8' }),
+              cell(v, { align: AlignmentType.LEFT, width: 70 }),
+            ],
+          }),
+      ),
     }),
   );
 
   children.push(h('2. Tổng hợp tình trạng'));
   const c = data.counts;
   children.push(
-    p(
-      `Tổng số điểm có số liệu: ${data.rows.length}. Bình thường: ${c[0]} · Chú ý: ${c[1]} · Cảnh báo: ${c[2]} · Báo động: ${c[3]}.`,
-    ),
+    p(`Tổng số điểm có số liệu: ${data.rows.length}. Bình thường: ${c[0]} · Chú ý: ${c[1]} · Cảnh báo: ${c[2]} · Báo động: ${c[3]}.`),
   );
   const exceeded = data.rows.filter((r) => r.level > 0).sort((a, b) => b.level - a.level);
   if (exceeded.length) {
@@ -105,7 +127,14 @@ export async function buildDocx(project: Project, record: ReportRecord, data: Re
     children.push(
       table(
         ['Mã điểm', 'Loại', 'Giá trị', 'Tốc độ /ngày', 'Cho phép', 'Mức'],
-        exceeded.map((r) => [r.code, TYPE_LABEL[r.type].split(' (')[0], `${r.value} ${QUANTITY_UNIT[QUANTITY_OF[r.type]]} ${r.extra}`.trim(), r.rate, r.allowed, LEVEL_LABEL[r.level]]),
+        exceeded.map((r) => [
+          r.code,
+          TYPE_LABEL[r.type].split(' (')[0],
+          `${r.value} ${QUANTITY_UNIT[QUANTITY_OF[r.type]]} ${r.extra}`.trim(),
+          r.rate,
+          r.allowed,
+          LEVEL_LABEL[r.level],
+        ]),
         exceeded.map((r) => LEVEL_FILL[r.level]),
       ),
     );
@@ -118,9 +147,15 @@ export async function buildDocx(project: Project, record: ReportRecord, data: Re
     if (!rows.length) continue;
     const unit = QUANTITY_UNIT[QUANTITY_OF[type]];
     children.push(p(`3.${sec++}. ${TYPE_LABEL[type]}`, { bold: true }));
-    const valueHead =
-      type === 'INC' ? `Chuyển vị max (${unit})` : type === 'PZ' ? `Thay đổi MN (${unit})` : `Độ lún (${unit})`;
-    const header = ['Mã điểm', 'Lần đo', valueHead, type === 'SM' ? 'Ghi chú' : type === 'INC' ? 'Độ sâu' : 'Cao độ MN', `Δ lần trước (${unit})`, `Tốc độ (${unit}/ng)`];
+    const valueHead = type === 'INC' ? `Chuyển vị max (${unit})` : type === 'PZ' ? `Thay đổi MN (${unit})` : `Độ lún (${unit})`;
+    const header = [
+      'Mã điểm',
+      'Lần đo',
+      valueHead,
+      type === 'SM' ? 'Ghi chú' : type === 'INC' ? 'Độ sâu' : 'Cao độ MN',
+      `Δ lần trước (${unit})`,
+      `Tốc độ (${unit}/ng)`,
+    ];
     if (data.kind === 'weekly') header.push(`Max tuần`, `Δ tuần`);
     header.push('Cho phép', 'Mức');
     children.push(
@@ -159,12 +194,31 @@ export async function buildDocx(project: Project, record: ReportRecord, data: Re
   children.push(
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: { top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' } },
+      borders: {
+        top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+        bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+        left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+        right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+        insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+        insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+      },
       rows: [
         new TableRow({
           children: [
-            new TableCell({ children: [p('NGƯỜI LẬP', { bold: true, align: AlignmentType.CENTER }), p('', { spacingAfter: 900 }), p(record.createdBy ?? '', { align: AlignmentType.CENTER })] }),
-            new TableCell({ children: [p('CHỦ TRÌ QUAN TRẮC', { bold: true, align: AlignmentType.CENTER }), p('', { spacingAfter: 900 }), p(record.approvedBy ?? '', { align: AlignmentType.CENTER })] }),
+            new TableCell({
+              children: [
+                p('NGƯỜI LẬP', { bold: true, align: AlignmentType.CENTER }),
+                p('', { spacingAfter: 900 }),
+                p(record.createdBy ?? '', { align: AlignmentType.CENTER }),
+              ],
+            }),
+            new TableCell({
+              children: [
+                p('CHỦ TRÌ QUAN TRẮC', { bold: true, align: AlignmentType.CENTER }),
+                p('', { spacingAfter: 900 }),
+                p(record.approvedBy ?? '', { align: AlignmentType.CENTER }),
+              ],
+            }),
           ],
         }),
       ],

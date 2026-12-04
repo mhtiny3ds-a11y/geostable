@@ -1,35 +1,43 @@
 // Lưu trạng thái trong IndexedDB của trình duyệt (dữ liệu nằm trên máy người dùng)
-import { del, get, set } from 'idb-keyval';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AppState, Project } from '../core/types';
-import { nowLocal } from '../core/util';
+import { del, get, set } from 'idb-keyval';
+import { AUDIT_LIMIT, normalizeState } from '@/core/project';
+import type { AppState, Project } from '@/core/types';
+import { nowLocal } from '@/core/util';
 
-const KEY = 'geostable:v1';
-
-const empty: AppState = { version: 1, projects: [], userName: '' };
+const STATE_KEY = 'geostable:v1';
+const reportFileKey = (reportId: string) => `report:${reportId}`;
+const reportChartsKey = (reportId: string) => `reportcharts:${reportId}`;
+const SAVE_DELAY_MS = 300;
 
 export async function loadState(): Promise<AppState> {
   try {
-    const s = (await get(KEY)) as AppState | undefined;
-    if (s && s.version === 1) return { ...empty, ...s };
+    return normalizeState(await get(STATE_KEY));
   } catch (e) {
     console.error('Không đọc được dữ liệu cục bộ', e);
+    return normalizeState(undefined);
   }
-  return empty;
 }
 
-export async function saveReportFile(reportId: string, blob: Blob) {
-  await set(`report:${reportId}`, blob);
-}
-export async function loadReportFile(reportId: string): Promise<Blob | undefined> {
-  return (await get(`report:${reportId}`)) as Blob | undefined;
-}
-export async function deleteReportFile(reportId: string) {
-  await del(`report:${reportId}`);
+// ----- File báo cáo đã phát hành (lưu riêng để trạng thái chính gọn nhẹ) -----
+
+export interface StoredChart {
+  title: string;
+  dataUrl: string;
+  width: number;
+  height: number;
 }
 
-/** Bản sao nông của dự án: các mảng được sao chép để có thể push/replace an toàn */
-export function cloneProject(p: Project): Project {
+export const saveReportFile = (reportId: string, blob: Blob) => set(reportFileKey(reportId), blob);
+export const loadReportFile = (reportId: string) => get<Blob>(reportFileKey(reportId));
+export const saveReportCharts = (reportId: string, charts: StoredChart[]) => set(reportChartsKey(reportId), charts);
+export const loadReportCharts = async (reportId: string) => (await get<StoredChart[]>(reportChartsKey(reportId))) ?? [];
+export const deleteReportFiles = (reportId: string) => Promise.all([del(reportFileKey(reportId)), del(reportChartsKey(reportId))]);
+
+// ----- Trạng thái ứng dụng -----
+
+/** Bản sao nông của dự án: các mảng được sao chép để có thể push/gán lại an toàn */
+function cloneProject(p: Project): Project {
   return {
     ...p,
     stages: [...p.stages],
@@ -43,53 +51,62 @@ export function cloneProject(p: Project): Project {
 }
 
 export type ProjectMutator = (p: Project) => void;
+export interface AuditInfo {
+  action: string;
+  detail?: string;
+}
 
 export function useAppState() {
   const [state, setState] = useState<AppState | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
-  const latest = useRef<AppState | null>(null);
+  const pending = useRef<AppState | null>(null);
 
   useEffect(() => {
-    loadState().then((s) => {
-      latest.current = s;
-      setState(s);
-    });
-  }, []);
-
-  const persist = useCallback((s: AppState) => {
-    latest.current = s;
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      set(KEY, s)
-        .then(() => setSaveError(null))
-        .catch((e) => setSaveError(String(e?.message ?? e)));
-    }, 300);
-  }, []);
-
-  // Lưu ngay khi đóng tab
-  useEffect(() => {
-    const flush = () => {
-      if (latest.current) void set(KEY, latest.current);
+    let alive = true;
+    void loadState().then((s) => alive && setState(s));
+    return () => {
+      alive = false;
     };
-    window.addEventListener('beforeunload', flush);
-    return () => window.removeEventListener('beforeunload', flush);
   }, []);
+
+  const flush = useCallback(() => {
+    window.clearTimeout(timer.current);
+    const s = pending.current;
+    if (!s) return;
+    pending.current = null;
+    set(STATE_KEY, s)
+      .then(() => setSaveError(null))
+      .catch((e: unknown) => setSaveError(e instanceof Error ? e.message : String(e)));
+  }, []);
+
+  // Ghi ngay khi rời trang (Safari không luôn phát beforeunload nên dùng pagehide/visibilitychange)
+  useEffect(() => {
+    const onHide = () => document.visibilityState === 'hidden' && flush();
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onHide);
+    };
+  }, [flush]);
 
   const update = useCallback(
     (fn: (s: AppState) => AppState) => {
       setState((prev) => {
         if (!prev) return prev;
         const next = fn(prev);
-        persist(next);
+        pending.current = next;
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(flush, SAVE_DELAY_MS);
         return next;
       });
     },
-    [persist],
+    [flush],
   );
 
   const updateProject = useCallback(
-    (id: string, fn: ProjectMutator, audit?: { action: string; detail?: string }) => {
+    (id: string, fn: ProjectMutator, audit?: AuditInfo) => {
       update((s) => ({
         ...s,
         projects: s.projects.map((p) => {
@@ -97,7 +114,7 @@ export function useAppState() {
           const c = cloneProject(p);
           fn(c);
           c.updatedAt = nowLocal();
-          if (audit) c.audit.push({ at: c.updatedAt, by: s.userName || undefined, ...audit });
+          if (audit) c.audit = [...c.audit, { at: c.updatedAt, by: s.userName || undefined, ...audit }].slice(-AUDIT_LIMIT);
           return c;
         }),
       }));

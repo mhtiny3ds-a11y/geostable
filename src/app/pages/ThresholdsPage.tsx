@@ -1,24 +1,40 @@
-import { useState } from 'react';
-import type { InstrumentType, Threshold, ThresholdScope } from '../../core/types';
-import { QUANTITY_LABEL, QUANTITY_OF, QUANTITY_UNIT, TYPE_SHORT } from '../../core/types';
-import { parseNum, uid } from '../../core/util';
-import type { PageProps } from '../App';
-import { PageHead } from './Dashboard';
-import { Field, Modal } from './ui';
+import { useEffect, useState } from 'react';
+import { PageHead } from '@/app/components/PageHead';
+import { Field, Modal } from '@/app/components/ui';
+import type { PageProps } from '@/app/routes';
+import {
+  type InstrumentType,
+  QUANTITY_LABEL,
+  QUANTITY_OF,
+  QUANTITY_UNIT,
+  type Threshold,
+  type ThresholdScope,
+  TYPE_SHORT,
+} from '@/core/types';
+import { parseNum, uid } from '@/core/util';
 
 export function ThresholdsPage({ project, updateProject }: PageProps) {
   const [adding, setAdding] = useState(false);
   const typeOf = (t: Threshold): InstrumentType =>
-    t.scope.kind === 'instrument' ? (project.instruments.find((i) => i.id === (t.scope as { instrumentId: string }).instrumentId)?.type ?? 'INC') : t.scope.type;
+    t.scope.kind === 'instrument'
+      ? (project.instruments.find((i) => i.id === (t.scope as { instrumentId: string }).instrumentId)?.type ?? 'INC')
+      : t.scope.type;
   const scopeText = (s: ThresholdScope) =>
-    s.kind === 'type' ? `Tất cả ${TYPE_SHORT[s.type]}` : s.kind === 'group' ? `Nhóm “${s.group}” (${TYPE_SHORT[s.type]})` : `Riêng ${project.instruments.find((i) => i.id === s.instrumentId)?.code ?? '?'}`;
+    s.kind === 'type'
+      ? `Tất cả ${TYPE_SHORT[s.type]}`
+      : s.kind === 'group'
+        ? `Nhóm “${s.group}” (${TYPE_SHORT[s.type]})`
+        : `Riêng ${project.instruments.find((i) => i.id === s.instrumentId)?.code ?? '?'}`;
   const rank = (t: Threshold) => (t.scope.kind === 'type' ? 0 : t.scope.kind === 'group' ? 1 : 2);
   const list = [...project.thresholds].sort((a, b) => typeOf(a).localeCompare(typeOf(b)) || rank(a) - rank(b));
 
+  // Giữ quan hệ 0 < Chú ý < Cảnh báo < 100% và giá trị cho phép > 0; giá trị nhập sai bị bỏ qua
+  const valid = (t: Threshold) =>
+    t.allowed > 0 && (t.rate === undefined || t.rate > 0) && t.alertPct > 0 && t.alertPct < t.actionPct && t.actionPct < 100;
   const patch = (id: string, p: Partial<Threshold>) =>
     updateProject(
       (pr) => {
-        pr.thresholds = pr.thresholds.map((t) => (t.id === id ? { ...t, ...p } : t));
+        pr.thresholds = pr.thresholds.map((t) => (t.id === id && valid({ ...t, ...p }) ? { ...t, ...p } : t));
       },
       { action: 'Sửa ngưỡng', detail: JSON.stringify(p) },
     );
@@ -31,7 +47,8 @@ export function ThresholdsPage({ project, updateProject }: PageProps) {
         </button>
       </PageHead>
       <p className="lead">
-        Nhập giá trị cho phép theo hồ sơ thiết kế biện pháp thi công. Ngưỡng riêng của điểm đo được ưu tiên hơn ngưỡng nhóm, ngưỡng nhóm ưu tiên hơn ngưỡng theo loại. Một điểm được xếp mức cao nhất giữa giá trị tuyệt đối và tốc độ.
+        Nhập giá trị cho phép theo hồ sơ thiết kế biện pháp thi công. Ngưỡng riêng của điểm đo được ưu tiên hơn ngưỡng nhóm, ngưỡng nhóm ưu
+        tiên hơn ngưỡng theo loại. Một điểm được xếp mức cao nhất giữa giá trị tuyệt đối và tốc độ.
       </p>
       <section className="card">
         <div className="table-wrap">
@@ -104,7 +121,8 @@ export function ThresholdsPage({ project, updateProject }: PageProps) {
           <span>Tốc độ được xếp mức theo cùng tỉ lệ.</span>
         </div>
         <p className="muted small-text">
-          Piezometer: so sánh độ thay đổi mực nước so với lần đo đầu tiên (m). Mốc lún: độ lún tích lũy (mm). Inclinometer: chuyển vị ngang tổng hợp lớn nhất dọc ống (mm).
+          Piezometer: so sánh độ thay đổi mực nước so với lần đo đầu tiên (m). Mốc lún: độ lún tích lũy (mm). Inclinometer: chuyển vị ngang
+          tổng hợp lớn nhất dọc ống (mm).
         </p>
       </section>
       {adding && (
@@ -121,20 +139,45 @@ export function ThresholdsPage({ project, updateProject }: PageProps) {
   );
 }
 
-function NumInput({ value, onCommit, allowEmpty }: { value: number | undefined; onCommit: (v: number | undefined) => void; allowEmpty?: boolean }) {
-  const [v, setV] = useState(value === undefined ? '' : String(value));
+function NumInput({
+  value,
+  onCommit,
+  allowEmpty,
+}: {
+  value: number | undefined;
+  onCommit: (v: number | undefined) => void;
+  allowEmpty?: boolean;
+}) {
+  const text = value === undefined ? '' : String(value);
+  const [v, setV] = useState(text);
+  useEffect(() => setV(text), [text]);
   const commit = () => {
     const n = parseNum(v);
-    if (n === undefined && !allowEmpty) {
-      setV(value === undefined ? '' : String(value));
-      return;
-    }
-    if (n !== value) onCommit(n);
+    // Hiển thị lại giá trị đang lưu; nếu thay đổi được chấp nhận, ô sẽ cập nhật theo giá trị mới
+    setV(text);
+    if ((n !== undefined || allowEmpty) && n !== value) onCommit(n);
   };
-  return <input className="cell-input short" value={v} inputMode="decimal" onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />;
+  return (
+    <input
+      className="cell-input short"
+      value={v}
+      inputMode="decimal"
+      onChange={(e) => setV(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+    />
+  );
 }
 
-function AddThreshold({ project, onClose, onSave }: { project: PageProps['project']; onClose: () => void; onSave: (t: Threshold) => void }) {
+function AddThreshold({
+  project,
+  onClose,
+  onSave,
+}: {
+  project: PageProps['project'];
+  onClose: () => void;
+  onSave: (t: Threshold) => void;
+}) {
   const [kind, setKind] = useState<'type' | 'group' | 'instrument'>('instrument');
   const [type, setType] = useState<InstrumentType>('INC');
   const [group, setGroup] = useState('');
@@ -142,10 +185,18 @@ function AddThreshold({ project, onClose, onSave }: { project: PageProps['projec
   const [allowed, setAllowed] = useState('');
   const [rate, setRate] = useState('');
   const groups = [...new Set(project.instruments.filter((i) => i.type === type && i.group).map((i) => i.group!))];
-  const effType = kind === 'instrument' ? project.instruments.find((i) => i.id === instId)?.type ?? 'INC' : type;
+  const effType = kind === 'instrument' ? (project.instruments.find((i) => i.id === instId)?.type ?? 'INC') : type;
   const unit = QUANTITY_UNIT[QUANTITY_OF[effType]];
   const scope: ThresholdScope | null =
-    kind === 'type' ? { kind, type } : kind === 'group' ? (group ? { kind, type, group } : null) : instId ? { kind, instrumentId: instId } : null;
+    kind === 'type'
+      ? { kind, type }
+      : kind === 'group'
+        ? group
+          ? { kind, type, group }
+          : null
+        : instId
+          ? { kind, instrumentId: instId }
+          : null;
   const a = parseNum(allowed);
   return (
     <Modal title="Thêm ngưỡng" onClose={onClose}>

@@ -1,5 +1,4 @@
-import type { Project, Threshold } from './types';
-
+// Tiện ích chung: mã định danh, ngày giờ, định dạng và đọc số, tên file
 export function uid(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -58,49 +57,21 @@ export function parseNum(s: string | number | undefined | null): number | undefi
   let t = s.trim().replace(/\s/g, '').replace(/−/g, '-');
   if (t === '') return undefined;
   // "1.234,5" -> 1234.5 ; "12,5" -> 12.5
-  if (t.includes(',') && t.includes('.')) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  if (t.includes(',') && t.includes('.'))
+    t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
   else if (t.includes(',')) t = t.replace(',', '.');
   const v = Number(t);
   return isFinite(v) ? v : undefined;
-}
-
-export function defaultThresholds(): Threshold[] {
-  return [
-    { id: uid(), scope: { kind: 'type', type: 'INC' }, allowed: 40, rate: 3, alertPct: 70, actionPct: 85 },
-    { id: uid(), scope: { kind: 'type', type: 'PZ' }, allowed: 2, rate: 0.5, alertPct: 70, actionPct: 85 },
-    { id: uid(), scope: { kind: 'type', type: 'SM' }, allowed: 30, rate: 3, alertPct: 70, actionPct: 85 },
-  ];
-}
-
-export function newProject(name: string): Project {
-  const t = nowLocal();
-  return {
-    id: uid(),
-    name,
-    settlementPositiveDown: true,
-    checksumTolerance: 30,
-    alertEmails: '',
-    stages: [],
-    instruments: [],
-    readings: [],
-    thresholds: defaultThresholds(),
-    acks: [],
-    reports: [],
-    audit: [{ at: t, action: 'Tạo dự án', detail: name }],
-    createdAt: t,
-    updatedAt: t,
-  };
 }
 
 /** Bỏ dấu tiếng Việt, chữ thường — để so khớp tiêu đề cột */
 export function norm(s: string): string {
   return s
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'd')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
     .toLowerCase()
-    .replace(/[^a-z0-9+\-]/g, '');
+    .replace(/[^a-z0-9+-]/g, '');
 }
 
 /** Tên file an toàn: bỏ dấu tiếng Việt, chỉ giữ chữ, số, gạch */

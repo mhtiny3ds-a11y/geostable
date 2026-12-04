@@ -56,11 +56,7 @@ export function buildReportData(project: Project, kind: ReportKind, date: string
       time: fmtDateTime(s.latest.time),
       value: fmtNum(s.latest.metric, d, q === 'level'),
       extra:
-        s.inst.type === 'INC'
-          ? `tại ${fmtNum(s.latest.maxDepth, 1)} m`
-          : s.inst.type === 'PZ'
-            ? `MN ${fmtNum(s.latest.level, 2)} m`
-            : '',
+        s.inst.type === 'INC' ? `tại ${fmtNum(s.latest.maxDepth, 1)} m` : s.inst.type === 'PZ' ? `MN ${fmtNum(s.latest.level, 2)} m` : '',
       delta: fmtNum(s.delta, d, true),
       rate: s.rate === null ? '—' : fmtNum(s.rate, d + 1),
       allowed: s.threshold ? `${fmtNum(s.threshold.allowed, d)}${s.threshold.rate ? ` / ${fmtNum(s.threshold.rate, d)}/ng` : ''}` : '—',
@@ -107,6 +103,7 @@ export interface ChartImage {
 }
 
 export function reportTitle(kind: ReportKind, data: Pick<ReportData, 'from' | 'to' | 'date'>): string {
-  return kind === 'daily' ? `BÁO CÁO QUAN TRẮC NGÀY ${fmtDate(data.date)}` : `BÁO CÁO QUAN TRẮC TUẦN ${fmtDate(data.from)} – ${fmtDate(data.to)}`;
+  return kind === 'daily'
+    ? `BÁO CÁO QUAN TRẮC NGÀY ${fmtDate(data.date)}`
+    : `BÁO CÁO QUAN TRẮC TUẦN ${fmtDate(data.from)} – ${fmtDate(data.to)}`;
 }
-

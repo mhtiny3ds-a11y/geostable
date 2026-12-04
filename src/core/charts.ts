@@ -62,10 +62,15 @@ export function incProfileOption(
     animation: !opts.forPrint,
     textStyle: baseText,
     title: { text: `${inst.code} — chuyển vị tích lũy (${axisName})`, left: 'center', textStyle: { fontSize: 14, fontFamily: FONT } },
-    tooltip: opts.forPrint ? undefined : { trigger: 'item', formatter: (p: unknown) => {
-      const x = p as { seriesName: string; value: [number, number] };
-      return `${x.seriesName}<br/>Độ sâu ${x.value[1]} m: <b>${x.value[0].toFixed(2)} mm</b>`;
-    } },
+    tooltip: opts.forPrint
+      ? undefined
+      : {
+          trigger: 'item',
+          formatter: (p: unknown) => {
+            const x = p as { seriesName: string; value: [number, number] };
+            return `${x.seriesName}<br/>Độ sâu ${x.value[1]} m: <b>${x.value[0].toFixed(2)} mm</b>`;
+          },
+        },
     legend: { type: 'scroll', bottom: 0, textStyle: { fontFamily: FONT } },
     grid: { left: 56, right: 40, top: 74, bottom: 56 },
     xAxis: {
@@ -78,7 +83,14 @@ export function incProfileOption(
       interval: step,
       splitLine: { lineStyle: { color: '#e2e8f0' } },
     },
-    yAxis: { type: 'value', name: 'Độ sâu (m)', inverse: true, min: 0, max: inst.inc?.depth, splitLine: { lineStyle: { color: '#e2e8f0' } } },
+    yAxis: {
+      type: 'value',
+      name: 'Độ sâu (m)',
+      inverse: true,
+      min: 0,
+      max: inst.inc?.depth,
+      splitLine: { lineStyle: { color: '#e2e8f0' } },
+    },
     series,
   };
 }
@@ -136,12 +148,19 @@ export function timeOption(
     animation: !opts.forPrint,
     textStyle: baseText,
     title: { text: title, left: 'center', textStyle: { fontSize: 14, fontFamily: FONT } },
-    tooltip: opts.forPrint ? undefined : { trigger: 'axis', valueFormatter: (v) => (typeof v === 'number' ? `${v.toFixed(unit === 'm' ? 3 : 2)} ${unit}` : String(v)) },
+    tooltip: opts.forPrint
+      ? undefined
+      : { trigger: 'axis', valueFormatter: (v) => (typeof v === 'number' ? `${v.toFixed(unit === 'm' ? 3 : 2)} ${unit}` : String(v)) },
     legend: { type: 'scroll', bottom: 0, textStyle: { fontFamily: FONT }, data: input.map((s) => s.name) },
     grid: { left: 64, right: 28, top: 44, bottom: 56 },
     xAxis: {
       type: 'time',
-      axisLabel: { formatter: (v: number) => { const d = new Date(v); return `${d.getDate()}/${d.getMonth() + 1}`; } },
+      axisLabel: {
+        formatter: (v: number) => {
+          const d = new Date(v);
+          return `${d.getDate()}/${d.getMonth() + 1}`;
+        },
+      },
       splitLine: { show: false },
     },
     yAxis: { type: 'value', name: opts.yName ?? unit, scale: true, splitLine: { lineStyle: { color: '#e2e8f0' } } },
@@ -158,7 +177,14 @@ export function settleDistanceOption(sums: InstrumentSummary[], opts: { forPrint
     animation: !opts.forPrint,
     textStyle: baseText,
     title: { text: 'Độ lún theo khoảng cách tới mép hố đào', left: 'center', textStyle: { fontSize: 14, fontFamily: FONT } },
-    tooltip: opts.forPrint ? undefined : { formatter: (p: unknown) => { const x = p as { name: string; value: [number, number] }; return `${x.name}: ${x.value[1].toFixed(1)} mm tại ${x.value[0]} m`; } },
+    tooltip: opts.forPrint
+      ? undefined
+      : {
+          formatter: (p: unknown) => {
+            const x = p as { name: string; value: [number, number] };
+            return `${x.name}: ${x.value[1].toFixed(1)} mm tại ${x.value[0]} m`;
+          },
+        },
     grid: { left: 64, right: 28, top: 44, bottom: 48 },
     xAxis: { type: 'value', name: 'Khoảng cách (m)', nameLocation: 'middle', nameGap: 28, min: 0 },
     yAxis: { type: 'value', name: 'Độ lún (mm)', inverse: true },

@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/geostable/',
   plugins: [react()],
+  resolve: { alias: { '@': resolve(__dirname, 'src') } },
   build: {
     outDir: 'dist',
     // Hỗ trợ Safari/iOS cũ (iOS 14+)

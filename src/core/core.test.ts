@@ -17,7 +17,8 @@ import { autoComments } from './comments';
 import { parseDateCell, parseIncText, parseInstruments, parseScalarBulk, parseTable } from './parse';
 import { buildSampleProject } from './sample';
 import type { Instrument, Threshold } from './types';
-import { fmtNum, newProject, parseNum, uid } from './util';
+import { newProject, normalizeProject, normalizeState, parseBackup } from './project';
+import { fmtNum, parseNum, uid } from './util';
 
 const inc = { depth: 1, interval: 0.5, probeConstant: 20000 };
 
@@ -47,7 +48,10 @@ describe('Inclinometer', () => {
 
   it('bỏ qua độ sâu không có trong baseline', () => {
     const prof = incProfile(
-      [{ depth: 0.5, a0: 1, a180: -1, b0: 0, b180: 0 }, { depth: 7, a0: 999, a180: 0, b0: 0, b180: 0 }],
+      [
+        { depth: 0.5, a0: 1, a180: -1, b0: 0, b180: 0 },
+        { depth: 7, a0: 999, a180: 0, b0: 0, b180: 0 },
+      ],
       [{ depth: 0.5, a0: 1, a180: -1, b0: 0, b180: 0 }],
       inc,
     );
@@ -125,7 +129,10 @@ describe('Ngưỡng', () => {
 
 describe('Đọc file', () => {
   it('nhận dấu chấm phẩy và số thập phân dấu phẩy', () => {
-    expect(parseTable('a;b\n1,5;2')).toEqual([['a', 'b'], ['1,5', '2']]);
+    expect(parseTable('a;b\n1,5;2')).toEqual([
+      ['a', 'b'],
+      ['1,5', '2'],
+    ]);
     expect(parseNum('1,5')).toBe(1.5);
     expect(parseNum('1.234,5')).toBe(1234.5);
     expect(parseNum('-12.25')).toBe(-12.25);
@@ -146,14 +153,20 @@ describe('Đọc file', () => {
       { id: '1', code: 'SM-01', type: 'SM', status: 'active' },
       { id: '2', code: 'PZ-01', type: 'PZ', status: 'active' },
     ];
-    const r = parseScalarBulk('Mã điểm,Ngày giờ,Giá trị,Nhiệt độ\nsm-01,03/12/2026,"3,4521",\nPZ-01,03/12/2026 09:00,8123,26.5\nXX,03/12/2026,1,', insts);
+    const r = parseScalarBulk(
+      'Mã điểm,Ngày giờ,Giá trị,Nhiệt độ\nsm-01,03/12/2026,"3,4521",\nPZ-01,03/12/2026 09:00,8123,26.5\nXX,03/12/2026,1,',
+      insts,
+    );
     expect(r.items).toHaveLength(2);
     expect(r.items[0]).toMatchObject({ instrumentId: '1', value: 3.4521, time: '2026-12-03T08:00' });
     expect(r.items[1]).toMatchObject({ instrumentId: '2', value: 8123, temp: 26.5 });
     expect(r.warnings.some((w) => w.includes('XX'))).toBe(true);
   });
   it('nhập danh sách điểm đo', () => {
-    const r = parseInstruments('Mã;Loại;Nhóm;X (m);Chiều sâu (m);G;R0\nIN-01;INC;Tường Bắc;12,5;28;;\nPZ-01;Piezometer;;;;0,125;9000\nA;?;;;;;', []);
+    const r = parseInstruments(
+      'Mã;Loại;Nhóm;X (m);Chiều sâu (m);G;R0\nIN-01;INC;Tường Bắc;12,5;28;;\nPZ-01;Piezometer;;;;0,125;9000\nA;?;;;;;',
+      [],
+    );
     expect(r.items).toHaveLength(2);
     expect(r.items[0]).toMatchObject({ code: 'IN-01', type: 'INC', group: 'Tường Bắc', x: 12.5 });
     expect(r.items[0].inc!.depth).toBe(28);
@@ -213,5 +226,110 @@ describe('Tiện ích', () => {
     const h = [0, 1, 2, 3, 4, 5, 6];
     expect(isSpike(h, 7)).toBe(false);
     expect(isSpike(h, 40)).toBe(true);
+  });
+});
+
+describe('chuẩn hóa dữ liệu dự án', () => {
+  it('giữ nguyên dự án hợp lệ qua vòng JSON', () => {
+    const p = buildSampleProject('2026-12-03');
+    const back = normalizeProject(JSON.parse(JSON.stringify(p)));
+    expect(back).not.toBeNull();
+    expect(back!.instruments).toHaveLength(p.instruments.length);
+    expect(back!.readings).toHaveLength(p.readings.length);
+    expect(back!.thresholds).toHaveLength(p.thresholds.length);
+    expect(back!.planImage).toBe(p.planImage);
+  });
+
+  it('loại dữ liệu không phải dự án', () => {
+    expect(normalizeProject(null)).toBeNull();
+    expect(normalizeProject({ name: 'thiếu mã' })).toBeNull();
+    expect(parseBackup({ foo: 1 })).toEqual([]);
+    expect(parseBackup([1, 2])).toEqual([]);
+  });
+
+  it('bổ sung trường thiếu và bỏ bản ghi hỏng', () => {
+    const p = normalizeProject({
+      id: 'p1',
+      name: 'Dự án cũ',
+      instruments: [{ id: 'i1', code: 'SM-01', type: 'SM' }, { id: 'i2', code: 'X', type: 'LA' }, null],
+      readings: [
+        { id: 'r1', instrumentId: 'i1', time: '2026-12-01T08:00', value: 3.2 },
+        { id: 'r2', instrumentId: 'i2', time: '2026-12-01T08:00', value: 1 },
+        { id: 'r3', instrumentId: 'i1', time: '2026-12-01T08:00' },
+      ],
+      planImage: 'javascript:alert(1)',
+    })!;
+    expect(p.instruments.map((i) => i.code)).toEqual(['SM-01']);
+    expect(p.instruments[0].status).toBe('active');
+    expect(p.readings.map((r) => r.id)).toEqual(['r1']);
+    expect(p.thresholds).toEqual([]);
+    expect(p.planImage).toBeUndefined();
+    expect(p.settlementPositiveDown).toBe(true);
+  });
+
+  it('đọc bản sao lưu nhiều dự án và trạng thái trống', () => {
+    const a = newProject('A');
+    const b = newProject('B');
+    expect(parseBackup({ projects: [a, { bad: true }, b] }).map((p) => p.name)).toEqual(['A', 'B']);
+    expect(parseBackup(a)).toHaveLength(1);
+    expect(normalizeState(undefined)).toEqual({ version: 1, projects: [], userName: '' });
+    expect(normalizeState({ projects: [a], userName: 'KS' }).projects).toHaveLength(1);
+  });
+});
+
+describe('nhập danh sách điểm đo', () => {
+  it('không nhận nhầm "Cao độ đầu đo" thành cao độ miệng', () => {
+    const r = parseInstruments('Mã\tLoại\tCao độ đầu đo (m)\tG\tR0\nPZ-09\tPZ\t-18,5\t0,12\t9000');
+    expect(r.items).toHaveLength(1);
+    expect(r.items[0].pz?.tipElevation).toBe(-18.5);
+    expect(r.items[0].topElevation).toBeUndefined();
+  });
+});
+
+describe('tốc độ thay đổi', () => {
+  const mk = (times: [string, number][]) => {
+    const p = newProject('T');
+    p.thresholds = [];
+    const inst: Instrument = { id: 's', code: 'SM-1', type: 'SM', status: 'active' };
+    p.instruments = [inst];
+    p.readings = times.map(([time, mm], i) => ({ id: 'r' + i, instrumentId: 's', time, value: 5 - mm / 1000 }));
+    return summarize(p, inst);
+  };
+
+  it('hai lần đo cách vài giờ không bị ngoại suy thành tốc độ lớn', () => {
+    const s = mk([
+      ['2026-12-01T08:00', 0],
+      ['2026-12-01T10:00', 1],
+    ]);
+    expect(s.rate).toBeCloseTo(1); // 1 mm trong ngày, không phải 12 mm/ngày
+  });
+
+  it('đo nhiều lần trong ngày: so với lần đo cách ≥ ~1 ngày', () => {
+    const s = mk([
+      ['2026-12-01T08:00', 0],
+      ['2026-12-02T08:05', 2],
+      ['2026-12-02T16:00', 2.5],
+      ['2026-12-03T08:00', 4],
+    ]);
+    expect(s.delta).toBeCloseTo(1.5); // so với lần đo liền trước
+    expect(s.rate).toBeCloseTo(2); // so với 08:05 hôm trước (gần đủ 1 ngày, tính như 1 ngày)
+  });
+
+  it('đo thưa: tốc độ trung bình giữa hai lần đo', () => {
+    const s = mk([
+      ['2026-12-01T08:00', 0],
+      ['2026-12-08T08:00', 7],
+    ]);
+    expect(s.rate).toBeCloseTo(1);
+  });
+});
+
+describe('checksum inclinometer', () => {
+  it('dùng trung vị nên một số đọc sai lớn không kéo lệch tham chiếu', () => {
+    const rows = Array.from({ length: 9 }, (_, i) => ({ depth: (i + 1) * 0.5, a0: 100 + i, a180: -90 - i, b0: 0, b180: 5 }));
+    rows[4] = { ...rows[4], a180: 400 };
+    const issues = incChecksumIssues(rows, 30);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ depth: 2.5, axis: 'A', mean: 10 });
   });
 });

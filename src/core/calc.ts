@@ -1,16 +1,7 @@
 // Công thức tính toán quan trắc. Mọi hàm ở đây là hàm thuần để kiểm thử đối chiếu với Excel.
-import type {
-  Instrument,
-  IncParams,
-  IncRow,
-  Level,
-  Project,
-  PzParams,
-  Reading,
-  Threshold,
-} from './types';
+import type { Instrument, IncParams, IncRow, Level, Project, PzParams, Reading, Threshold } from './types';
 
-export const FORMULA_VERSION = '1.0';
+export const FORMULA_VERSION = '1.1';
 export const GAMMA_W = 9.81; // kPa/m
 
 // ---------- Thời gian ----------
@@ -32,9 +23,7 @@ export function sortByTime<T extends { time: string }>(list: T[]): T[] {
 
 /** Các lần đo hợp lệ (không xóa, không bị loại) của một điểm đo, theo thời gian tăng dần */
 export function validReadings(project: Project, instrumentId: string): Reading[] {
-  return sortByTime(
-    project.readings.filter((r) => r.instrumentId === instrumentId && !r.deleted && !r.excluded),
-  );
+  return sortByTime(project.readings.filter((r) => r.instrumentId === instrumentId && !r.deleted && !r.excluded));
 }
 
 // ---------- Inclinometer ----------
@@ -62,9 +51,7 @@ export function incDeviation(r0: number, r180: number, p: IncParams): number {
  */
 export function incProfile(current: IncRow[], baseline: IncRow[], p: IncParams): IncPoint[] {
   const base = new Map(baseline.map((r) => [depthKey(r.depth), r]));
-  const rows = current
-    .filter((r) => base.has(depthKey(r.depth)))
-    .sort((x, y) => y.depth - x.depth); // sâu nhất trước
+  const rows = current.filter((r) => base.has(depthKey(r.depth))).sort((x, y) => y.depth - x.depth); // sâu nhất trước
   let sa = 0;
   let sb = 0;
   const out: IncPoint[] = [];
@@ -81,16 +68,26 @@ export interface ChecksumIssue {
   depth: number;
   axis: 'A' | 'B';
   checksum: number;
+  /** Checksum tham chiếu (trung vị dọc ống) */
   mean: number;
 }
 
-/** Checksum R0+R180 phải ổn định; độ sâu lệch khỏi trung bình quá dung sai bị đánh dấu */
+function median(values: number[]): number {
+  const v = [...values].sort((x, y) => x - y);
+  const mid = v.length >> 1;
+  return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+}
+
+/**
+ * Checksum R0+R180 phải ổn định dọc ống; độ sâu lệch khỏi trung vị quá dung sai bị đánh dấu.
+ * Dùng trung vị (không phải trung bình) để một số đọc sai không kéo lệch giá trị tham chiếu.
+ */
 export function incChecksumIssues(rows: IncRow[], tolerance: number): ChecksumIssue[] {
   if (rows.length === 0) return [];
   const issues: ChecksumIssue[] = [];
   for (const axis of ['A', 'B'] as const) {
     const cs = rows.map((r) => (axis === 'A' ? r.a0 + r.a180 : r.b0 + r.b180));
-    const mean = cs.reduce((s, v) => s + v, 0) / cs.length;
+    const mean = median(cs);
     rows.forEach((r, i) => {
       if (Math.abs(cs[i] - mean) > tolerance) issues.push({ depth: r.depth, axis, checksum: cs[i], mean });
     });
@@ -148,6 +145,9 @@ export interface ResultPoint {
   level?: number;
   /** INC: độ sâu có chuyển vị lớn nhất */
   maxDepth?: number;
+  /** INC: thành phần trục A, B (mm, có dấu) tại độ sâu có chuyển vị lớn nhất */
+  maxA?: number;
+  maxB?: number;
   /** INC: chuyển vị đỉnh ống trục A, B (mm) */
   topA?: number;
   topB?: number;
@@ -168,6 +168,8 @@ export function instrumentSeries(project: Project, inst: Instrument): ResultPoin
         time: r.time,
         metric: m.value,
         maxDepth: m.depth,
+        maxA: m.a,
+        maxB: m.b,
         topA: profile[0]?.a ?? 0,
         topB: profile[0]?.b ?? 0,
         profile,
@@ -190,10 +192,31 @@ export function instrumentSeries(project: Project, inst: Instrument): ResultPoin
   }));
 }
 
-/** Tốc độ thay đổi (đơn vị/ngày, trị tuyệt đối) giữa hai điểm kết quả */
+/**
+ * Khoảng thời gian tối thiểu (ngày) để tính tốc độ. Hai lần đo cách nhau vài giờ mà chia cho
+ * số ngày sẽ khuếch đại sai số đo thành tốc độ rất lớn, nên tốc độ luôn được tính trên ≥ ~1 ngày.
+ */
+export const MIN_RATE_SPAN = 0.9;
+
+/**
+ * Điểm tham chiếu để tính tốc độ của điểm thứ `index`: lần đo gần nhất cách ≥ MIN_RATE_SPAN ngày.
+ * Nếu chưa có (mới đo trong ngày đầu) thì lấy lần đo sớm nhất trước đó.
+ */
+export function rateReference(series: ResultPoint[], index: number): ResultPoint | undefined {
+  const cur = series[index];
+  if (!cur || index === 0) return undefined;
+  for (let i = index - 1; i >= 0; i--) if (daysBetween(series[i].time, cur.time) >= MIN_RATE_SPAN) return series[i];
+  return series[0];
+}
+
+/**
+ * Tốc độ thay đổi (đơn vị/ngày, trị tuyệt đối) giữa hai điểm kết quả.
+ * Khoảng cách dưới 1 ngày được tính như 1 ngày (thay đổi trong ngày), không ngoại suy.
+ */
 export function rateBetween(prev: ResultPoint, cur: ResultPoint): number | null {
-  const d = daysBetween(prev.time, cur.time);
-  if (!(d > 0)) return null;
+  const span = daysBetween(prev.time, cur.time);
+  if (!(span > 0)) return null;
+  const d = Math.max(span, 1);
   if (cur.profile && prev.profile) {
     // INC: thay đổi lớn nhất theo độ sâu
     const pm = new Map(prev.profile.map((p) => [depthKey(p.depth), p]));
@@ -213,9 +236,7 @@ export function resolveThreshold(project: Project, inst: Instrument): Threshold 
   const ts = project.thresholds;
   return (
     ts.find((t) => t.scope.kind === 'instrument' && t.scope.instrumentId === inst.id) ??
-    ts.find(
-      (t) => t.scope.kind === 'group' && t.scope.type === inst.type && !!inst.group && t.scope.group === inst.group,
-    ) ??
+    ts.find((t) => t.scope.kind === 'group' && t.scope.type === inst.type && !!inst.group && t.scope.group === inst.group) ??
     ts.find((t) => t.scope.kind === 'type' && t.scope.type === inst.type)
   );
 }
@@ -223,8 +244,10 @@ export function resolveThreshold(project: Project, inst: Instrument): Threshold 
 export function levelOfRatio(ratio: number, t: Threshold): Level {
   if (!(ratio >= 0) || !isFinite(ratio)) return 0;
   if (ratio >= 1) return 3;
-  if (ratio >= t.actionPct / 100) return 2;
-  if (ratio >= t.alertPct / 100) return 1;
+  const action = Math.min(t.actionPct, 100) / 100;
+  const alert = Math.min(t.alertPct, t.actionPct, 100) / 100;
+  if (ratio >= action) return 2;
+  if (ratio >= alert) return 1;
   return 0;
 }
 
@@ -254,6 +277,7 @@ export interface InstrumentSummary {
   prev?: ResultPoint;
   /** Thay đổi so với lần đo trước (có dấu) */
   delta: number | null;
+  /** Tốc độ (đơn vị/ngày) so với lần đo gần nhất cách ≥ ~1 ngày */
   rate: number | null;
   threshold?: Threshold;
   assessment: Assessment;
@@ -269,7 +293,8 @@ export function summarize(project: Project, inst: Instrument, asOf?: string): In
   const latest = series.at(-1);
   const prev = series.length > 1 ? series.at(-2) : undefined;
   const delta = latest && prev ? latest.metric - prev.metric : null;
-  const rate = latest && prev ? rateBetween(prev, latest) : null;
+  const ref = rateReference(series, series.length - 1);
+  const rate = latest && ref ? rateBetween(ref, latest) : null;
   const threshold = resolveThreshold(project, inst);
   const assessment = assess(latest ? latest.metric : null, rate, threshold);
   return { inst, series, latest, prev, delta, rate, threshold, assessment };

@@ -1,7 +1,8 @@
 // Dữ liệu mẫu: hố đào 3 tầng hầm, 30 ngày quan trắc. Sinh tất định để kết quả lặp lại được.
 import { GAMMA_W } from './calc';
 import type { IncRow, Instrument, Project, Reading } from './types';
-import { addDays, newProject, todayLocal, uid } from './util';
+import { newProject } from './project';
+import { addDays, todayLocal, uid } from './util';
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -15,6 +16,8 @@ function rng(seed: number) {
 }
 
 const DAYS = 30;
+/** Dấu nhận biết dự án mẫu trong tên dự án */
+export const SAMPLE_MARK = '(dữ liệu mẫu)';
 
 function planSvg(): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700">
@@ -37,7 +40,7 @@ function planSvg(): string {
 export function buildSampleProject(endDate = todayLocal()): Project {
   const rand = rng(20261203);
   const noise = (amp: number) => (rand() * 2 - 1) * amp;
-  const p = newProject('Tòa văn phòng Sao Mai – 3 tầng hầm (dữ liệu mẫu)');
+  const p = newProject(`Tòa văn phòng Sao Mai – 3 tầng hầm ${SAMPLE_MARK}`);
   p.code = 'SM-QT-2026';
   p.owner = 'Công ty CP Đầu tư Sao Mai (mẫu)';
   p.contractor = 'Nhà thầu thi công tầng hầm (mẫu)';
@@ -73,7 +76,7 @@ export function buildSampleProject(endDate = todayLocal()): Project {
   ];
   const depth = 30;
   const L = 0.5;
-  const k = 20000;
+  const k = 25000;
   const depths = Array.from({ length: depth / L }, (_, i) => +(L * (i + 1)).toFixed(2));
   for (const [code, target, pos, group] of incs) {
     const inst: Instrument = {
@@ -102,7 +105,7 @@ export function buildSampleProject(endDate = todayLocal()): Project {
         const deeper = depths[j + 1];
         const dd = D(b.depth) - (deeper !== undefined ? D(deeper) : 0);
         const rawA = (dd / 1000) * ((2 * k) / L);
-        const rawB = (0.15 * dd / 1000) * ((2 * k) / L);
+        const rawB = ((0.15 * dd) / 1000) * ((2 * k) / L);
         const nA = i === 0 ? 0 : noise(0.6);
         const nB = i === 0 ? 0 : noise(0.6);
         return {
@@ -126,7 +129,16 @@ export function buildSampleProject(endDate = todayLocal()): Project {
   ];
   for (const [code, drop, pos] of pzs) {
     const pz = { mode: 'vw' as const, tipElevation: -20, G: 0.125, K: 0.1, R0: 9000, T0: 25 };
-    const inst: Instrument = { id: uid(), code, type: 'PZ', status: 'active', topElevation: 0.4, installDate: addDays(start, -10), pz, planPos: pos };
+    const inst: Instrument = {
+      id: uid(),
+      code,
+      type: 'PZ',
+      status: 'active',
+      topElevation: 0.4,
+      installDate: addDays(start, -10),
+      pz,
+      planPos: pos,
+    };
     instruments.push(inst);
     for (let i = 0; i < DAYS; i++) {
       const level = -2.0 + drop * progress(i) + (i === 0 ? 0 : noise(0.03));
@@ -151,7 +163,16 @@ export function buildSampleProject(endDate = todayLocal()): Project {
     ['SM-10', 5, 12, { x: 0.08, y: 0.76 }, 'Nhà dân'],
   ];
   for (const [code, target, dist, pos, group] of sms) {
-    const inst: Instrument = { id: uid(), code, type: 'SM', group, status: 'active', installDate: addDays(start, -10), sm: { distanceToEdge: dist }, planPos: pos };
+    const inst: Instrument = {
+      id: uid(),
+      code,
+      type: 'SM',
+      group,
+      status: 'active',
+      installDate: addDays(start, -10),
+      sm: { distanceToEdge: dist },
+      planPos: pos,
+    };
     const h0 = +(3.2 + rand() * 0.6).toFixed(4);
     inst.topElevation = h0;
     instruments.push(inst);

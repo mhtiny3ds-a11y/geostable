@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { summarizeAll } from '../../core/calc';
-import { incProfileOption, pickReadings, settleDistanceOption, timeOption } from '../../core/charts';
-import type { InstrumentType } from '../../core/types';
-import type { PageProps } from '../App';
-import { PageHead } from './Dashboard';
-import { EChart, Empty, Field } from './ui';
+import { EChart } from '@/app/components/EChart';
+import { PageHead } from '@/app/components/PageHead';
+import { Empty, Field } from '@/app/components/ui';
+import type { PageProps } from '@/app/routes';
+import { summarizeAll } from '@/core/calc';
+import { incProfileOption, pickReadings, settleDistanceOption, timeOption } from '@/core/charts';
+import type { InstrumentType } from '@/core/types';
 
 type Kind = 'profile' | 'INC' | 'PZ' | 'SM' | 'dist';
 
@@ -29,10 +30,28 @@ export function ChartsPage({ project }: PageProps) {
     if (!list.length) return null;
     const limits = [...new Set(list.map((s) => s.threshold?.allowed).filter((x): x is number => !!x))];
     if (kind === 'INC')
-      return timeOption('Chuyển vị ngang lớn nhất theo thời gian', 'mm', list.map((s) => ({ name: s.inst.code, points: s.series.map((p) => ({ time: p.time, value: p.metric })) })), project, { limits: limits.length === 1 ? limits : [] });
+      return timeOption(
+        'Chuyển vị ngang lớn nhất theo thời gian',
+        'mm',
+        list.map((s) => ({ name: s.inst.code, points: s.series.map((p) => ({ time: p.time, value: p.metric })) })),
+        project,
+        { limits: limits.length === 1 ? limits : [] },
+      );
     if (kind === 'PZ')
-      return timeOption('Cao độ mực nước theo thời gian', 'm', list.map((s) => ({ name: s.inst.code, points: s.series.map((p) => ({ time: p.time, value: p.level ?? 0 })) })), project, { yName: 'Cao độ (m)' });
-    return timeOption('Độ lún theo thời gian', 'mm', list.map((s) => ({ name: s.inst.code, points: s.series.map((p) => ({ time: p.time, value: p.metric })) })), project, { limits: limits.length === 1 ? limits : [] });
+      return timeOption(
+        'Cao độ mực nước theo thời gian',
+        'm',
+        list.map((s) => ({ name: s.inst.code, points: s.series.map((p) => ({ time: p.time, value: p.level ?? 0 })) })),
+        project,
+        { yName: 'Cao độ (m)' },
+      );
+    return timeOption(
+      'Độ lún theo thời gian',
+      'mm',
+      list.map((s) => ({ name: s.inst.code, points: s.series.map((p) => ({ time: p.time, value: p.metric })) })),
+      project,
+      { limits: limits.length === 1 ? limits : [] },
+    );
   }, [kind, incs, incId, axis, count, sums, hidden, project]);
 
   const kinds: { id: Kind; label: string; ok: boolean }[] = [
@@ -40,7 +59,11 @@ export function ChartsPage({ project }: PageProps) {
     { id: 'INC', label: 'Chuyển vị theo thời gian', ok: has('INC') },
     { id: 'PZ', label: 'Mực nước', ok: has('PZ') },
     { id: 'SM', label: 'Độ lún', ok: has('SM') },
-    { id: 'dist', label: 'Lún theo khoảng cách', ok: sums.filter((s) => s.inst.type === 'SM' && s.inst.sm?.distanceToEdge !== undefined && s.latest).length >= 2 },
+    {
+      id: 'dist',
+      label: 'Lún theo khoảng cách',
+      ok: sums.filter((s) => s.inst.type === 'SM' && s.inst.sm?.distanceToEdge !== undefined && s.latest).length >= 2,
+    },
   ];
 
   const typeList = kind === 'INC' || kind === 'PZ' || kind === 'SM' ? sums.filter((s) => s.inst.type === kind && s.series.length) : [];
@@ -97,7 +120,7 @@ export function ChartsPage({ project }: PageProps) {
                   onChange={() =>
                     setHidden((h) => {
                       const n = new Set(h);
-                      n.has(s.inst.id) ? n.delete(s.inst.id) : n.add(s.inst.id);
+                      if (!n.delete(s.inst.id)) n.add(s.inst.id);
                       return n;
                     })
                   }

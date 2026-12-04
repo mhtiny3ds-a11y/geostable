@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import type { Project } from '../../core/types';
-import { fmtDate, fmtDateTime, parseNum, safeFileName, todayLocal, uid } from '../../core/util';
-import type { PageProps } from '../App';
-import { PageHead } from './Dashboard';
-import { downloadBlob, Field } from './ui';
+import { PageHead } from '@/app/components/PageHead';
+import { Field } from '@/app/components/ui';
+import { downloadBlob } from '@/app/lib/files';
+import type { PageProps } from '@/app/routes';
+import type { Project } from '@/core/types';
+import { fmtDate, fmtDateTime, parseNum, safeFileName, todayLocal, uid } from '@/core/util';
 
 type InfoKey = 'name' | 'code' | 'owner' | 'contractor' | 'monitoringContractor' | 'supervisor' | 'location' | 'alertEmails';
 
@@ -18,8 +19,10 @@ const INFO: { key: InfoKey; label: string; hint?: string }[] = [
   { key: 'alertEmails', label: 'Email nhận cảnh báo', hint: 'Phân cách bằng dấu phẩy — dùng cho nút “Soạn email cảnh báo”' },
 ];
 
-export function ProjectSettings({ project, updateProject, onDelete }: PageProps & { onDelete: () => void }) {
-  const [info, setInfo] = useState<Record<InfoKey, string>>(() => Object.fromEntries(INFO.map((f) => [f.key, (project[f.key] as string | undefined) ?? ''])) as Record<InfoKey, string>);
+export function ProjectSettingsPage({ project, updateProject, onDelete }: PageProps & { onDelete: () => void }) {
+  const [info, setInfo] = useState<Record<InfoKey, string>>(
+    () => Object.fromEntries(INFO.map((f) => [f.key, (project[f.key] as string | undefined) ?? ''])) as Record<InfoKey, string>,
+  );
   const [depth, setDepth] = useState(project.excavationDepth?.toString() ?? '');
   const [tol, setTol] = useState(String(project.checksumTolerance));
   const [saved, setSaved] = useState(false);
@@ -28,7 +31,9 @@ export function ProjectSettings({ project, updateProject, onDelete }: PageProps 
   const saveInfo = () => {
     updateProject(
       (p) => {
-        for (const f of INFO) (p as unknown as Record<string, string | undefined>)[f.key] = info[f.key].trim() || (f.key === 'name' ? p.name : f.key === 'alertEmails' ? '' : undefined);
+        for (const f of INFO)
+          (p as unknown as Record<string, string | undefined>)[f.key] =
+            info[f.key].trim() || (f.key === 'name' ? p.name : f.key === 'alertEmails' ? '' : undefined);
         p.excavationDepth = parseNum(depth);
         p.checksumTolerance = parseNum(tol) ?? p.checksumTolerance;
       },
@@ -39,7 +44,9 @@ export function ProjectSettings({ project, updateProject, onDelete }: PageProps 
   };
 
   const exportJson = (p: Project) => {
-    const blob = new Blob([JSON.stringify({ app: 'GeoStable', exportedAt: new Date().toISOString(), projects: [p] }, null, 1)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'GeoStable', exportedAt: new Date().toISOString(), projects: [p] }, null, 1)], {
+      type: 'application/json',
+    });
     downloadBlob(blob, `GeoStable_${safeFileName(p.name)}_${todayLocal()}.json`);
   };
 
@@ -65,7 +72,9 @@ export function ProjectSettings({ project, updateProject, onDelete }: PageProps 
           <Field label="Quy ước dấu độ lún">
             <select
               value={project.settlementPositiveDown ? 'down' : 'up'}
-              onChange={(e) => updateProject((p) => (p.settlementPositiveDown = e.target.value === 'down'), { action: 'Đổi quy ước dấu độ lún' })}
+              onChange={(e) =>
+                updateProject((p) => (p.settlementPositiveDown = e.target.value === 'down'), { action: 'Đổi quy ước dấu độ lún' })
+              }
             >
               <option value="down">Lún mang dấu dương (+)</option>
               <option value="up">Lún mang dấu âm (−)</option>
@@ -120,20 +129,33 @@ export function ProjectSettings({ project, updateProject, onDelete }: PageProps 
                 <input type="date" value={stage.date} onChange={(e) => setStage({ ...stage, date: e.target.value })} />
               </td>
               <td>
-                <input value={stage.name} placeholder="VD: Đào đợt 2 đến −7,2 m" onChange={(e) => setStage({ ...stage, name: e.target.value })} />
+                <input
+                  value={stage.name}
+                  placeholder="VD: Đào đợt 2 đến −7,2 m"
+                  onChange={(e) => setStage({ ...stage, name: e.target.value })}
+                />
               </td>
               <td>
-                <input className="cell-input" value={stage.bottom} onChange={(e) => setStage({ ...stage, bottom: e.target.value })} inputMode="decimal" />
+                <input
+                  className="cell-input"
+                  value={stage.bottom}
+                  onChange={(e) => setStage({ ...stage, bottom: e.target.value })}
+                  inputMode="decimal"
+                />
               </td>
               <td>
                 <button
                   className="btn small"
                   disabled={!stage.name.trim()}
                   onClick={() => {
-                    updateProject((p) => p.stages.push({ id: uid(), name: stage.name.trim(), date: stage.date, bottomElevation: parseNum(stage.bottom) }), {
-                      action: 'Thêm giai đoạn',
-                      detail: stage.name,
-                    });
+                    updateProject(
+                      (p) =>
+                        p.stages.push({ id: uid(), name: stage.name.trim(), date: stage.date, bottomElevation: parseNum(stage.bottom) }),
+                      {
+                        action: 'Thêm giai đoạn',
+                        detail: stage.name,
+                      },
+                    );
                     setStage({ name: '', date: stage.date, bottom: '' });
                   }}
                 >
@@ -148,7 +170,8 @@ export function ProjectSettings({ project, updateProject, onDelete }: PageProps 
       <section className="card">
         <h3>Sao lưu dữ liệu</h3>
         <p>
-          Dữ liệu được lưu trong trình duyệt trên máy này, không gửi lên máy chủ. Hãy tải bản sao lưu định kỳ (ví dụ cuối mỗi ngày) và lưu vào ổ chung của công ty. Bản sao lưu có thể nhập lại trên máy khác ở màn hình danh sách dự án.
+          Dữ liệu được lưu trong trình duyệt trên máy này, không gửi lên máy chủ. Hãy tải bản sao lưu định kỳ (ví dụ cuối mỗi ngày) và lưu
+          vào ổ chung của công ty. Bản sao lưu có thể nhập lại trên máy khác ở màn hình danh sách dự án.
         </p>
         <div className="actions left">
           <button className="btn primary" onClick={() => exportJson(project)}>

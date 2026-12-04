@@ -27,7 +27,7 @@ export interface IncParams {
   depth: number;
   /** Bước đọc L (m), mặc định 0,5 */
   interval: number;
-  /** Hằng số đầu đo k: số đọc = k·sinθ (VD 20000) */
+  /** Hằng số đầu đo k: số đọc = k·sinθ (VD 25000) */
   probeConstant: number;
 }
 
