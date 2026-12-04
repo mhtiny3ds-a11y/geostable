@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GeoStable — Ứng dụng</title>
+    <meta name="description" content="Nhập số liệu quan trắc hố đào, so ngưỡng cảnh báo và xuất báo cáo ngày/tuần." />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" crossorigin src="/geostable/assets/app-DYrOMlqP.js"></script>
+    <link rel="stylesheet" crossorigin href="/geostable/assets/app-CO-CS_Sd.css">
+  </head>
+  <body>
+    <div id="root">
+      <div
+        id="boot"
+        style="font-family: system-ui, sans-serif; color: #3a4a58; max-width: 520px; margin: 80px auto; padding: 0 20px; line-height: 1.6"
+      >
+        <p id="boot-msg">Đang tải ứng dụng GeoStable…</p>
+      </div>
+    </div>
+    <script>
+      // Nếu sau 8 giây ứng dụng chưa chạy, hiện hướng dẫn thay vì trang trắng
+      setTimeout(function () {
+        if (window.__geostableBooted) return;
+        var m = document.getElementById('boot-msg');
+        if (!m) return;
+        var raw = !!document.querySelector('script[src*="main.tsx"]');
+        m.innerHTML = raw
+          ? '<b>Ứng dụng chưa được build.</b><br>Trang này đang phục vụ mã nguồn thay vì bản build. Chủ repo cần vào GitHub → Settings → Pages, chọn <b>Deploy from a branch</b>, nhánh <b>gh-pages</b>, thư mục <b>/ (root)</b>.'
+          : '<b>Không khởi động được ứng dụng.</b><br>Trình duyệt có thể quá cũ (cần Safari 14 / iOS 14 trở lên) hoặc đang chặn bộ nhớ trang web. Hãy cập nhật trình duyệt, tắt chế độ duyệt riêng tư rồi tải lại trang.';
+      }, 8000);
+    </script>
+  </body>
+</html>
